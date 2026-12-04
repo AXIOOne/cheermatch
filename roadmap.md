@@ -1,5 +1,9 @@
 # Roadmap
 
+## AccuScore Scoresheet & Delivery
+- [x] Add reviewed-only standalone sending, confirmed delivery status, and fresh PDF preview/download on the request page; response sends include the updated sheet and stay on the request page.
+- [x] Verified Osseo's completed UCA request: DELIVERED reads from saved provider status, fresh three-page PDF downloads, confirmation names actual team/recipient, controlled send failure stays on page; mobile fits, no runtime errors, 13 tests passed. No coach emails or score changes made.
+
 ## Requested sample scoresheet email
 - [x] Sent one reviewed South Fulton UCA sample with PDF and existing AccuScore link to jrowzee@cheerathletics.com; email service accepted it. Team delivery records and receipts remain absent; inbox delivery awaits recipient confirmation. Fixed the PDF date's unsupported narrow space exposed by the real send; nineteen targeted tests passed.
 

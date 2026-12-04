@@ -12,6 +12,8 @@ import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, Loader2, ClipboardEdit, Send } from 'lucide-react';
 import { format } from 'date-fns';
 import SubmissionScoringDialog from '@/components/admin/SubmissionScoringDialog';
+import AccuScoreScoresheetDelivery from '@/components/admin/AccuScoreScoresheetDelivery';
+import { assertScoresheetsReviewed } from '../../../supabase/functions/_shared/scoresheet-readiness';
 
 const sb = supabase as any;
 const STATUS: Record<string, { label: string; variant: 'default' | 'secondary' | 'destructive' | 'outline' }> = {
@@ -47,17 +49,19 @@ export default function AccuScoreRequest() {
   const [decision, setDecision] = useState<string | null>(null);
   const [response, setResponse] = useState<string | null>(null);
   const [scoringOpen, setScoringOpen] = useState(false);
+  const [deliveryAvailable, setDeliveryAvailable] = useState(false);
 
   const { data: event } = useQuery({
     queryKey: ['event', eventId],
-    queryFn: async () => (await supabase.from('events').select('id, name, status, accuscore_end_at').eq('id', eventId!).single()).data,
+    queryFn: async () => eventId ? (await supabase.from('events').select('id, name, status, accuscore_end_at').eq('id', eventId).single()).data : null,
   });
 
   const { data: request, isLoading } = useQuery({
     queryKey: ['accuscore-request', requestId],
     queryFn: async () => {
+      if (!requestId) return null;
       const { data, error } = await sb.from('accuscore_requests')
-        .select('*, form:accuscore_forms(name, fields)').eq('id', requestId!).single();
+        .select('*, form:accuscore_forms(name, fields)').eq('id', requestId).single();
       if (error) throw error;
       return data as any;
     },
@@ -65,29 +69,45 @@ export default function AccuScoreRequest() {
 
   const { data: panels } = useQuery({
     queryKey: ['judge-panels', eventId],
-    queryFn: async () => (await supabase.from('judge_panels').select('*').eq('event_id', eventId!).order('display_order')).data || [],
+    queryFn: async () => eventId ? (await supabase.from('judge_panels').select('*').eq('event_id', eventId).order('display_order')).data || [] : [],
+  });
+
+  const readiness = useQuery({
+    queryKey: ['accuscore-scoresheet-readiness', request?.submission_id],
+    enabled: !!request?.submission_id && !scoringOpen,
+    refetchInterval: 5000,
+    retry: false,
+    queryFn: async () => {
+      await assertScoresheetsReviewed(supabase, request.submission_id);
+      return true;
+    },
   });
 
   const sendMutation = useMutation({
     mutationFn: async () => {
-      if (!decision) throw new Error('Choose a decision.');
-      if (!response?.trim()) throw new Error('Write a response to the coach.');
+      const savedDecision = decision ?? (request.status === 'new' ? '' : request.status);
+      const savedResponse = (response ?? request.admin_response ?? '').trim();
+      if (!savedDecision) throw new Error('Choose a decision.');
+      if (!savedResponse) throw new Error('Write a response to the coach.');
+      await assertScoresheetsReviewed(supabase, request.submission_id);
       const { data: u } = await supabase.auth.getUser();
       const { error } = await sb.from('accuscore_requests').update({
-        status: decision, admin_response: response.trim(), responded_by: u.user?.id, responded_at: new Date().toISOString(),
+        status: savedDecision, admin_response: savedResponse, responded_by: u.user?.id, responded_at: new Date().toISOString(),
       }).eq('id', request.id);
       if (error) throw error;
-      const { error: emailErr } = await supabase.functions.invoke('send-scoresheet-email', {
+      const { data: emailResult, error: emailErr } = await supabase.functions.invoke('send-scoresheet-email', {
         body: { accuscoreRequestId: request.id, appUrl: window.location.origin },
       });
       if (emailErr) return 'Decision saved, but the email failed: ' + emailErr.message;
+      if (!emailResult?.success) return 'Decision saved, but the email failed: ' + (emailResult?.error || 'Email was not accepted.');
       return null;
     },
     onSuccess: (warn) => {
       qc.invalidateQueries({ queryKey: ['accuscore-requests', eventId] });
       qc.invalidateQueries({ queryKey: ['accuscore-events'] });
-      toast(warn ? { variant: 'destructive', title: 'Partly done', description: warn } : { title: 'Response sent to coach' });
-      navigate(`/admin/accuscore/${eventId}`);
+      qc.invalidateQueries({ queryKey: ['accuscore-request', requestId] });
+      qc.invalidateQueries({ queryKey: ['accuscore-delivery', request?.submission_id] });
+      toast(warn ? { variant: 'destructive', title: 'Partly done', description: warn } : { title: 'Response and scoresheet accepted for sending' });
     },
     onError: (e: any) => toast({ variant: 'destructive', title: 'Error', description: e.message }),
   });
@@ -145,9 +165,19 @@ export default function AccuScoreRequest() {
         ))}
       </CardContent></Card>
 
-      <Button variant="outline" className="mb-6" onClick={() => setScoringOpen(true)} disabled={!request.submission_id}>
+      <section className="mb-6 space-y-3 border-y border-border py-4" aria-label="Scoresheet & Delivery">
+      <div className="flex flex-wrap justify-between items-center gap-3">
+      <h2 className="font-heading text-xl font-semibold">Scoresheet &amp; Delivery</h2>
+      <Button variant="outline" onClick={() => setScoringOpen(true)} disabled={!request.submission_id || sendMutation.isPending}>
         <ClipboardEdit className="w-4 h-4 mr-2" />Open Scoring
       </Button>
+      </div>
+      {request.submission_id && eventId ? <AccuScoreScoresheetDelivery key={request.submission_id}
+        submissionId={request.submission_id} eventId={eventId} teamName={request.team_name || 'Team'}
+        reviewed={readiness.isSuccess && !readiness.error && !readiness.isFetching && !scoringOpen}
+        reviewMessage={readiness.error?.message || ''} busy={sendMutation.isPending || scoringOpen}
+        onAvailabilityChange={setDeliveryAvailable} /> : <p className="text-sm text-muted-foreground">No performance submission linked.</p>}
+      </section>
 
       <Card><CardContent className="p-4 space-y-3">
         <div className="space-y-1">
@@ -170,9 +200,9 @@ export default function AccuScoreRequest() {
         )}
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => navigate(`/admin/accuscore/${eventId}`)}>Back</Button>
-          <Button onClick={() => sendMutation.mutate()} disabled={sendMutation.isPending || !decisionValue || !responseValue.trim()}>
+          <Button onClick={() => sendMutation.mutate()} disabled={sendMutation.isPending || !deliveryAvailable || !decisionValue || !responseValue.trim()}>
             {sendMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
-            Send Response
+            Send Response &amp; Scoresheet
           </Button>
         </div>
       </CardContent></Card>
@@ -180,7 +210,13 @@ export default function AccuScoreRequest() {
       {eventId && (
         <SubmissionScoringDialog
           open={scoringOpen}
-          onOpenChange={(o) => setScoringOpen(o)}
+          onOpenChange={(o) => {
+            setScoringOpen(o);
+            if (!o) {
+              qc.invalidateQueries({ queryKey: ['accuscore-scoresheet-readiness', request.submission_id] });
+              qc.invalidateQueries({ queryKey: ['accuscore-delivery', request.submission_id] });
+            }
+          }}
           submissionId={scoringOpen ? request.submission_id ?? null : null}
           eventId={eventId}
           panels={(panels || []) as any}
