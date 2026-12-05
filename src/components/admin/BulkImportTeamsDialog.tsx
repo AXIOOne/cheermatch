@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Upload, FileText, AlertTriangle, Download } from 'lucide-react';
 import { useEventDivisions } from '@/hooks/useEventDivisions';
+import { registrationDuplicateType, registrationTeamKey } from '@/lib/registration-import-duplicates';
 
 interface Props {
   open: boolean;
@@ -74,7 +75,7 @@ export function BulkImportTeamsDialog({ open, onOpenChange, eventId }: Props) {
   const { data: existingTeams } = useQuery({
     queryKey: ['teams-for-import', eventId],
     queryFn: async () => {
-      const { data, error } = await supabase.from('teams').select('name').eq('event_id', eventId);
+      const { data, error } = await supabase.from('teams').select('name, gym_name, division_id').eq('event_id', eventId);
       if (error) throw error;
       return data ?? [];
     },
@@ -103,7 +104,11 @@ export function BulkImportTeamsDialog({ open, onOpenChange, eventId }: Props) {
     const divMap = new Map((divisions ?? []).map(d => [d.name.toLowerCase(), d.id]));
     const divLevelMap = new Map((divisions ?? []).map(d => [d.name.toLowerCase(), d.level_id ?? null]));
     const lvlMap = new Map((levels ?? []).map(l => [l.name.toLowerCase(), l.id]));
-    const existing = new Set((existingTeams ?? []).map(t => t.name.toLowerCase()));
+    const existing = new Set(
+      (existingTeams ?? [])
+        .map(t => registrationTeamKey({ teamName: t.name, gymName: t.gym_name, divisionId: t.division_id }))
+        .filter((key): key is string => key !== null),
+    );
     const orgSet = new Set((existingOrgs ?? []).map(o => o.name.trim().toLowerCase()));
     const coachSet = new Set((existingCoaches ?? []).map(c => (c.email || '').trim().toLowerCase()).filter(Boolean));
     const seen = new Set<string>();
@@ -133,9 +138,15 @@ export function BulkImportTeamsDialog({ open, onOpenChange, eventId }: Props) {
         if (prior && prior !== coachPassword) errors.push('conflicting passwords for same coach_email');
         else passwordByEmail.set(coachEmail, coachPassword);
       }
-      if (teamName && existing.has(teamName.toLowerCase())) errors.push('team name already exists');
-      if (teamName && seen.has(teamName.toLowerCase())) errors.push('duplicate in CSV');
-      if (teamName) seen.add(teamName.toLowerCase());
+      const teamKey = registrationTeamKey({
+        teamName,
+        gymName,
+        divisionId: divMap.get(division.toLowerCase()) ?? null,
+      });
+      const duplicateType = registrationDuplicateType(teamKey, existing, seen);
+      if (duplicateType === 'existing') errors.push('team already exists in this gym and division');
+      if (duplicateType === 'csv') errors.push('duplicate team, gym and division in CSV');
+      if (teamKey) seen.add(teamKey);
       if (!Number.isFinite(male) || male < 0) errors.push('athletes_male invalid');
       if (!Number.isFinite(female) || female < 0) errors.push('athletes_female invalid');
 
