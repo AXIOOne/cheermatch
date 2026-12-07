@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "run_id": "01a2528f-a92b-7c8e-b1ca-8d448e393bfc",
+  "refreshed_at": "2026-12-07T22:14:13.416495532Z",
+  "period": "30 Nov – 7 Dec 2026",
+  "window": {
+    "from": "2026-11-30",
+    "to": "2026-12-07",
+    "visits": 233
+  },
+  "reports": [
+    "reports/User behaviour 2026-12-07.html"
+  ],
+  "steps": [
+    {
+      "id": "test-request-form-first",
+      "title": "Put the test request form at the top of the test capture page",
+      "status": "open",
+      "why": "42 of 151 visits to the test capture page tap the email box.",
+      "problem": "Most coaches on the test capture page don't reach the test request",
+      "cause": "The likely cause is the request form sitting third, under the app download and a full training video, so many coaches never get to it.",
+      "kind": "change",
+      "cta": "Move the test request up",
+      "change": "Show the email box and Request test above the video, so coaches set up their test first.",
+      "message": "Put the test request form (email box and Request test) at the top of my test capture page, above the app download and training video. 42 of 151 visits to that page tapped the email box this week. This is next step test-request-form-first from reports/User behaviour 2026-12-07.html. The list is in .lovable/north-star/next-steps.json.",
+      "reports": [
+        "reports/User behaviour 2026-12-07.html"
+      ],
+      "journey_step": "Tapped the email box",
+      "context": "Week 30 Nov – 7 Dec 2026: 151 of 233 visits opened /test-capture, each once; 42 tapped the email box, 39 pressed Request test (45 presses), 3 more tapped only the App Store link. 59 of the 151 left within 10 seconds. Phones 31 of 112 tapped the email box, computers 11 of 39, so no device gap. 0 visits judged automated. Page is src/pages/public/TestCapture.tsx; the form is the third card, after the App Store button and the training video."
+    },
+    {
+      "id": "count-test-request-results",
+      "lane": "measurement",
+      "title": "Count how each test request ends",
+      "status": "open",
+      "why": "39 of 151 visits to the test capture page press Request test.",
+      "problem": "You can't see how many coaches get their practice test set up",
+      "cause": "After Request test the page shows a confirmation or a not-found message, and the app keeps no count of which one coaches saw.",
+      "kind": "instrumentation",
+      "cta": "Count test request results",
+      "change": "Count each answer: set up, already set up, email not found, so you see where coaches get stuck.",
+      "message": "Count how each test request on my test capture page ends: set up, already set up, or email not found. 39 of 151 visits pressed Request test this week and the result is not recorded. This is next step count-test-request-results from reports/User behaviour 2026-12-07.html. The list is in .lovable/north-star/next-steps.json.",
+      "reports": [
+        "reports/User behaviour 2026-12-07.html"
+      ],
+      "journey_step": "Pressed Request test",
+      "context": "39 of 151 test capture visits pressed Request test (45 presses) in 30 Nov – 7 Dec 2026; no named event exists in the app yet. 0 visits judged automated. Count only the result category, never the email. Use the user-app-events-instrumentation skill."
+    },
+    {
+      "id": "text-coaches-scoresheet-ready",
+      "title": "Text coaches when their scoresheet is ready",
+      "status": "open",
+      "problem": "Coaches hear about a reviewed scoresheet only by email",
+      "cause": "The app sends reviewed scoresheets by email only and has no way to send a text message.",
+      "kind": "feature",
+      "cta": "Text coaches on scoresheets",
+      "change": "Send a text when an admin sends a scoresheet, so coaches see it on their phone right away.",
+      "message": "Connect Twilio and text coaches when their reviewed scoresheets are available. Send the text at the moment an admin sends a team's scoresheet email, and ask me what the text should say. This is next step text-coaches-scoresheet-ready in .lovable/north-star/next-steps.json.",
+      "context": "Scoresheets already go out by email through the existing email setup when an admin sends them; the scoresheet review page had 6 visits in 30 Nov – 7 Dec 2026. Twilio is not connected yet. A text is a notice after delivery, so it ranks last."
+    }
+  ]
+}
