@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Badge } from '@/components/ui/badge';
 import { Play, CheckCircle, Clock, Video, Loader2 } from 'lucide-react';
 import { pickDivisionTemplateId } from '@/lib/scoring';
+import { sortScoringQueueItems } from '@/lib/scoring-queue-order';
 
 const sb = supabase as any;
 const OPEN_STATUSES = new Set(['open_for_capture', 'open_for_scoring']);
@@ -272,7 +273,7 @@ export default function ScoringQueue() {
   }, [visibleSubmissions, openAssignments]);
 
   const filteredItems = useMemo(() => {
-    return queueItems.filter((item: any) => {
+    const matching = queueItems.filter((item: any) => {
       const status = getScoreStatus(item.submission.id, item.panelId);
       const isScored = status === 'submitted' || status === 'locked';
       if (statusFilter === 'pending') return !isScored;
@@ -280,6 +281,7 @@ export default function ScoringQueue() {
       if (statusFilter === 'scored') return isScored;
       return true;
     });
+    return sortScoringQueueItems(matching);
   }, [queueItems, existingScores, statusFilter]);
 
   return (
