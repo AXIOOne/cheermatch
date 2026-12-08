@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Check, ChevronsUpDown, Loader2, UserRoundPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useOrganizations } from '@/hooks/useOrganizations';
+import { chunkCoachIds } from '@/lib/coach-options';
 
 const sb = supabase as any;
 
@@ -33,24 +34,27 @@ export function useCoaches() {
         .select('user_id')
         .eq('role', 'gym_coach');
       if (rolesError) throw rolesError;
-      const ids = Array.from(new Set((roles || []).map((r: any) => r.user_id)));
+      const ids = Array.from(new Set<string>((roles || []).map((r: any) => String(r.user_id))));
       if (ids.length === 0) return [] as CoachOption[];
 
-      const { data: profiles, error } = await sb
-        .from('profiles')
-        .select('user_id, email, full_name, phone, organization_id, organizations(name)')
-        .in('user_id', ids)
-        .order('full_name');
-      if (error) throw error;
+      const profileBatches = await Promise.all(chunkCoachIds(ids).map(async (batch) => {
+        const { data, error } = await sb
+          .from('profiles')
+          .select('user_id, email, full_name, phone, organization_id, organizations(name)')
+          .in('user_id', batch)
+          .order('full_name');
+        if (error) throw error;
+        return data || [];
+      }));
 
-      return (profiles || []).map((p: any) => ({
+      return profileBatches.flat().map((p: any) => ({
         user_id: p.user_id,
         email: p.email,
         full_name: p.full_name,
         phone: p.phone ?? null,
         organization_id: p.organization_id ?? null,
         organization_name: p.organizations?.name ?? null,
-      })) as CoachOption[];
+      })).sort((a, b) => (a.full_name || a.email).localeCompare(b.full_name || b.email)) as CoachOption[];
     },
   });
 }
