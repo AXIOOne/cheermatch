@@ -1,9 +1,9 @@
 /**
  * Ordering for the judge Scoring Queue.
  *
- * Cards are grouped by division (alphabetical) and then sorted alphabetically
- * by team name inside that division, so a judge can work through a division at
- * a time instead of in the order videos happened to be uploaded.
+ * Cards are grouped by division (alphabetical), then sorted alphabetically by
+ * gym name inside that division, with team name as the tie-break for gyms that
+ * enter more than one team.
  */
 
 export type ScoringQueueSortSource = {
@@ -22,7 +22,7 @@ const text = (value: unknown): string =>
 const compareText = (a: string, b: string): number =>
   a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
 
-/** Blank values (no division, no team name) sort after everything that has one. */
+/** Blank values (no division, no gym name) sort after everything that has one. */
 const comparePossiblyBlank = (a: string, b: string): number => {
   if (!a && !b) return 0;
   if (!a) return 1;
@@ -40,15 +40,15 @@ export function compareScoringQueueItems(
   );
   if (byDivision !== 0) return byDivision;
 
-  const byTeam = comparePossiblyBlank(
-    text(a.submission?.team?.name),
-    text(b.submission?.team?.name)
-  );
-  if (byTeam !== 0) return byTeam;
-
-  return compareText(
+  const byGym = comparePossiblyBlank(
     text(a.submission?.team?.gym_name),
     text(b.submission?.team?.gym_name)
+  );
+  if (byGym !== 0) return byGym;
+
+  return comparePossiblyBlank(
+    text(a.submission?.team?.name),
+    text(b.submission?.team?.name)
   );
 }
 
