@@ -49,6 +49,24 @@
     --registration-awaiting: 48 96% 89%;
     --registration-approved: 142 55% 91%;
 
+    /* Event status palette - one distinct color per status */
+    --status-draft: 210 15% 92%;
+    --status-draft-fg: 215 14% 34%;
+    --status-registration-open: 142 60% 90%;
+    --status-registration-open-fg: 142 62% 25%;
+    --status-registration-closed: 45 95% 88%;
+    --status-registration-closed-fg: 38 80% 30%;
+    --status-open-for-capture: 188 70% 88%;
+    --status-open-for-capture-fg: 190 78% 26%;
+    --status-open-for-scoring: 206 72% 90%;
+    --status-open-for-scoring-fg: 206 72% 30%;
+    --status-in-progress: 22 92% 89%;
+    --status-in-progress-fg: 18 82% 32%;
+    --status-completed: 268 62% 91%;
+    --status-completed-fg: 268 50% 34%;
+    --status-archived: 30 12% 88%;
+    --status-archived-fg: 28 10% 34%;
+
     /* Sidebar - Black */
     --sidebar-background: 0 0% 0%;
     --sidebar-foreground: 0 0% 95%;
@@ -68,6 +86,23 @@
     --registration-capture: var(--muted);
     --registration-awaiting: 48 40% 19%;
     --registration-approved: 142 30% 18%;
+
+    --status-draft: 210 12% 20%;
+    --status-draft-fg: 210 12% 72%;
+    --status-registration-open: 142 38% 15%;
+    --status-registration-open-fg: 142 55% 62%;
+    --status-registration-closed: 45 42% 15%;
+    --status-registration-closed-fg: 45 85% 62%;
+    --status-open-for-capture: 188 42% 15%;
+    --status-open-for-capture-fg: 188 70% 60%;
+    --status-open-for-scoring: 206 45% 17%;
+    --status-open-for-scoring-fg: 206 75% 68%;
+    --status-in-progress: 20 50% 16%;
+    --status-in-progress-fg: 22 90% 64%;
+    --status-completed: 268 32% 19%;
+    --status-completed-fg: 268 62% 72%;
+    --status-archived: 30 8% 17%;
+    --status-archived-fg: 30 8% 62%;
     --background: 0 0% 6%;
     --foreground: 0 0% 95%;
 

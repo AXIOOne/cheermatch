@@ -5,17 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Loader2, Calendar, Users, BarChart3, Clock, CheckCircle, FileText } from 'lucide-react';
 import { format, isAfter, isBefore, addDays, parseISO } from 'date-fns';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
+import { EVENT_STATUS_CHART_COLORS } from '@/lib/event-status-colors';
 
-const STATUS_COLORS: Record<string, string> = {
-  draft: '#6b7280',
-  registration_open: '#22c55e',
-  registration_closed: '#eab308',
-  open_for_capture: '#3b82f6',
-  open_for_scoring: '#22c55e',
-  in_progress: '#3b82f6',
-  completed: '#a855f7',
-  archived: '#9ca3af',
-};
+const STATUS_COLORS: Record<string, string> = EVENT_STATUS_CHART_COLORS;
 
 export default function EventsSummary() {
   const { data: events, isLoading: eventsLoading } = useQuery({

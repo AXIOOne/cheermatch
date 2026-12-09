@@ -22,6 +22,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Plus, Calendar, Loader2, Pencil, Trash2, Search, BarChart3, Users, Trophy, ChevronLeft, ChevronRight } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { eventStatusBadgeClass, eventStatusChartColor, eventStatusLabel } from '@/lib/event-status-colors';
 
 const DISCIPLINES = [
   { value: 'allstar_cheer', label: 'All-Star Cheer' },
@@ -78,28 +79,6 @@ const eventSchema = z.object({
 
 
 type EventFormData = z.infer<typeof eventSchema>;
-
-const statusLabels: Record<string, string> = {
-  draft: 'Draft',
-  registration_open: 'Registration Open',
-  registration_closed: 'Registration Closed',
-  open_for_capture: 'Open for Capture',
-  open_for_scoring: 'Open for Scoring',
-  in_progress: 'In Progress',
-  completed: 'Completed',
-  archived: 'Archived',
-};
-
-const statusVariants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-  draft: 'secondary',
-  registration_open: 'default',
-  registration_closed: 'outline',
-  open_for_capture: 'default',
-  open_for_scoring: 'default',
-  in_progress: 'default',
-  completed: 'secondary',
-  archived: 'outline',
-};
 
 const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: 'registration_open', label: 'Registration Open' },
@@ -658,7 +637,13 @@ export default function Events() {
                           </FormControl>
                           <SelectContent>
                             {STATUS_OPTIONS.map(({ value, label }) => (
-                              <SelectItem key={value} value={value}>{label}</SelectItem>
+                              <SelectItem key={value} value={value}>
+                                <span
+                                  className="mr-2 inline-block h-2 w-2 rounded-full align-middle"
+                                  style={{ backgroundColor: eventStatusChartColor(value) }}
+                                />
+                                {label}
+                              </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
@@ -698,7 +683,13 @@ export default function Events() {
                   <SelectContent>
                     <SelectItem value="all">All Statuses</SelectItem>
                     {STATUS_OPTIONS.map(({ value, label }) => (
-                      <SelectItem key={value} value={value}>{label}</SelectItem>
+                      <SelectItem key={value} value={value}>
+                        <span
+                          className="mr-2 inline-block h-2 w-2 rounded-full align-middle"
+                          style={{ backgroundColor: eventStatusChartColor(value) }}
+                        />
+                        {label}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -772,8 +763,11 @@ export default function Events() {
                       <TableCell>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Badge variant={statusVariants[event.status]} className="whitespace-nowrap cursor-pointer hover:opacity-80">
-                              {statusLabels[event.status]}
+                            <Badge
+                              variant="outline"
+                              className={`whitespace-nowrap cursor-pointer hover:opacity-80 ${eventStatusBadgeClass(event.status)}`}
+                            >
+                              {eventStatusLabel(event.status)}
                             </Badge>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="start">
@@ -781,9 +775,13 @@ export default function Events() {
                               <DropdownMenuItem
                                 key={value}
                                 onClick={() => updateStatusMutation.mutate({ id: event.id, status: value })}
-                                className={value === event.status ? 'bg-accent' : ''}
-                              >
-                                {label}
+                              className={value === event.status ? 'bg-accent' : ''}
+                            >
+                              <span
+                                className="mr-2 h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: eventStatusChartColor(value) }}
+                              />
+                              {label}
                               </DropdownMenuItem>
                             ))}
                           </DropdownMenuContent>

@@ -52,6 +52,40 @@ export default {
           DEFAULT: "hsl(var(--warning))",
           foreground: "hsl(var(--warning-foreground))",
         },
+        status: {
+          draft: {
+            DEFAULT: "hsl(var(--status-draft) / <alpha-value>)",
+            foreground: "hsl(var(--status-draft-fg) / <alpha-value>)",
+          },
+          "registration-open": {
+            DEFAULT: "hsl(var(--status-registration-open) / <alpha-value>)",
+            foreground: "hsl(var(--status-registration-open-fg) / <alpha-value>)",
+          },
+          "registration-closed": {
+            DEFAULT: "hsl(var(--status-registration-closed) / <alpha-value>)",
+            foreground: "hsl(var(--status-registration-closed-fg) / <alpha-value>)",
+          },
+          "open-for-capture": {
+            DEFAULT: "hsl(var(--status-open-for-capture) / <alpha-value>)",
+            foreground: "hsl(var(--status-open-for-capture-fg) / <alpha-value>)",
+          },
+          "open-for-scoring": {
+            DEFAULT: "hsl(var(--status-open-for-scoring) / <alpha-value>)",
+            foreground: "hsl(var(--status-open-for-scoring-fg) / <alpha-value>)",
+          },
+          "in-progress": {
+            DEFAULT: "hsl(var(--status-in-progress) / <alpha-value>)",
+            foreground: "hsl(var(--status-in-progress-fg) / <alpha-value>)",
+          },
+          completed: {
+            DEFAULT: "hsl(var(--status-completed) / <alpha-value>)",
+            foreground: "hsl(var(--status-completed-fg) / <alpha-value>)",
+          },
+          archived: {
+            DEFAULT: "hsl(var(--status-archived) / <alpha-value>)",
+            foreground: "hsl(var(--status-archived-fg) / <alpha-value>)",
+          },
+        },
         popover: {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",
