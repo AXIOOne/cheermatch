@@ -1,5 +1,8 @@
 # Roadmap
 
+## Portal access denied for all accounts
+- [ ] Restore hosted backend connectivity, then verify admin and judge roles load without Access Denied.
+
 ## Revenue report event status
 - [x] Add stored event status to the existing atomic aggregate and preserve it in endpoint validation, without changing credentials, access or counting rules.
 - [x] All 162 tests pass, including SQL-to-response checks for open_for_scoring/completed/archived and exact pre/post field/count equality. Deployed revenue-report; live SQL definition/grants verified, all 12 event counts/months unchanged, wrong credentials return 401. Successful live dashboard-secret call remains unexercised because its value is unavailable.
