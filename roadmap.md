@@ -1,7 +1,8 @@
 # Roadmap
 
 ## Portal access denied for all accounts
-- [ ] Restore hosted backend connectivity, then verify admin and judge roles load without Access Denied.
+- [x] Restore hosted backend connectivity, then verify admin and judge roles load without Access Denied.
+- [x] Backend restarted and reported healthy; roles intact (32 admin, 154 judge, 803 gym_coach, 3 portal_admin). Signed-in check loaded the admin and judge portals with no Access Denied and no console errors; live portal pages all respond. Mobile coach app uses its own sign-in and was not exercised.
 
 ## Revenue report event status
 - [x] Add stored event status to the existing atomic aggregate and preserve it in endpoint validation, without changing credentials, access or counting rules.
