@@ -74,3 +74,6 @@ verify_jwt = false
 
 [functions.coach-video]
 verify_jwt = false
+
+[functions.revenue-report]
+verify_jwt = false

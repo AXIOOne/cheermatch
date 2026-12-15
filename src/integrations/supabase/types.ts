@@ -2546,6 +2546,7 @@ export type Database = {
         }[]
       }
       mark_review_viewed: { Args: { review_token: string }; Returns: boolean }
+      revenue_report_events: { Args: Record<PropertyKey, never>; Returns: Json }
       submit_accuscore_request: {
         Args: { _answers: Json; _form_id: string; review_token: string }
         Returns: string
