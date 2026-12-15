@@ -66,6 +66,30 @@ export function isFieldForPanel(field: any, panelAbbrev: string | null | undefin
   return abbrs.includes(String(panelAbbrev).toUpperCase());
 }
 
+export type JudgeFieldScope = {
+  /** The judge holds an assignment with no panel and no section. */
+  allPanels: boolean;
+  /** Sections the judge is assigned to directly. */
+  sectionIds: Set<string>;
+  /** Uppercased panel abbreviations of every assignment, section-linked ones included. */
+  panelAbbrevs: Set<string>;
+};
+
+/**
+ * Whether a judge scores a field. A judge scores every field in an assigned
+ * section, plus any field tagged with one of their panels wherever it sits
+ * (e.g. Overall criteria shared with the T1 and B1 judges).
+ */
+export function isFieldVisibleToJudge(field: any, sectionId: string, scope: JudgeFieldScope): boolean {
+  if (scope.allPanels) return true;
+  if (scope.sectionIds.has(sectionId)) return true;
+  const abbrs = fieldPanelAbbrevs(field);
+  if (abbrs.length === 0 || abbrs.includes('ALL')) {
+    return scope.panelAbbrevs.size > 0 || scope.sectionIds.size > 0;
+  }
+  return abbrs.some((abbrev) => scope.panelAbbrevs.has(abbrev));
+}
+
 /** True when the field is scored by every panel judge. */
 export function isAllPanelsField(field: any): boolean {
   const abbrs = fieldPanelAbbrevs(field);

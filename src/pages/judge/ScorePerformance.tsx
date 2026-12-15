@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, Save, Send, Loader2, Play, RotateCcw, Flag, ChevronLeft, ChevronRight } from 'lucide-react';
-import { calculateStructuredDeductions, sortByDisplayOrder, fieldPanelAbbrevs, pickDivisionTemplateId } from '@/lib/scoring';
+import { calculateStructuredDeductions, sortByDisplayOrder, isFieldVisibleToJudge, pickDivisionTemplateId } from '@/lib/scoring';
 import { ScoreTrackingTable } from '@/components/judge/ScoreTrackingTable';
 import { RubricReferenceSheet } from '@/components/judge/RubricReferenceSheet';
 import VideoPlayer from '@/components/video/VideoPlayer';
@@ -198,6 +198,16 @@ export default function ScorePerformance() {
     );
   }, [judgeAssignments]);
 
+  // Every panel the judge holds for this team, including panels reached through
+  // a section assignment, so shared criteria tagged with the panel still appear.
+  const fieldPanelScope = useMemo(() => {
+    return new Set(
+      (judgeAssignments || [])
+        .map((assignment: any) => getAssignmentPanelAbbrev(assignment))
+        .filter(Boolean) as string[]
+    );
+  }, [judgeAssignments]);
+
   const assignedSectionIds = useMemo(() => {
     return new Set(
       (judgeAssignments || [])
@@ -224,21 +234,15 @@ export default function ScorePerformance() {
       .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
       .map((s: any) => {
         const fields = ((s.fields as any[]) || [])
-          .filter((f: any) => {
-            if (hasAllPanelsAssignment) return true;
-            if (assignedSectionIds.has(s.id)) return true;
-            const abbrs = fieldPanelAbbrevs(f);
-            // No restriction or "ALL" => every assigned panel judge scores it.
-            if (abbrs.length === 0 || abbrs.includes('ALL')) {
-              return assignedPanelAbbrevs.size > 0 || assignedSectionIds.size > 0;
-            }
-            if (assignedPanelAbbrevs.size === 0) return false;
-            return abbrs.some((abbrev: string) => assignedPanelAbbrevs.has(abbrev));
-          })
+          .filter((f: any) => isFieldVisibleToJudge(f, s.id, {
+            allPanels: hasAllPanelsAssignment,
+            sectionIds: assignedSectionIds,
+            panelAbbrevs: fieldPanelScope,
+          }))
           .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0));
         return { ...s, visibleFields: fields };
       }).filter((s: any) => s.visibleFields.length > 0);
-  }, [template, assignedPanelAbbrevs, assignedSectionIds, hasAllPanelsAssignment, isSdAssigned]);
+  }, [template, fieldPanelScope, assignedSectionIds, hasAllPanelsAssignment, isSdAssigned]);
 
   const scoringScope = JSON.stringify([user?.id, submissionId, panelParam, assignedPanelId, template?.id,
     visibleSections.flatMap((s: any) => s.visibleFields.map((f: any) => f.id)),
