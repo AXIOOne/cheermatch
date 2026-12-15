@@ -148,6 +148,13 @@
       "when": 1797350441826,
       "tag": "0020_revenue_report_events",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797355810789,
+      "tag": "0021_revenue_report_event_status",
+      "breakpoints": true
     }
   ]
 }

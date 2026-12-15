@@ -5,7 +5,7 @@ export const REVENUE_LIMITS = { events: 10_000, monthsPerEvent: 120, bytes: 5 * 
 export const MIN_TOKEN_LENGTH = 32;
 
 export interface RevenueEvent {
-  id: string; name: string; startDate: string; season: string; eventType: string;
+  id: string; name: string; startDate: string; season: string; eventType: string; status: string;
   submittedTeams: number; monthlyCounts: { month: string; count: number }[];
 }
 export interface HandlerResult { status: number; body: Record<string, unknown>; }
@@ -50,9 +50,10 @@ export function validateEvents(rows: unknown): { events: RevenueEvent[] } | { er
     if (!Number.isInteger(row.submittedTeams) || row.submittedTeams !== sum) return { error: 'count_mismatch' };
     if (typeof row.startDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.startDate)) return { error: 'invalid_start_date' };
     if (typeof row.eventType !== 'string' || !row.eventType || typeof row.season !== 'string') return { error: 'invalid_event_fields' };
+    if (typeof row.status !== 'string' || !row.status) return { error: 'invalid_event_status' };
     events.push({
       id, name: String(row.name ?? ''), startDate: row.startDate, season: row.season,
-      eventType: row.eventType, submittedTeams: sum, monthlyCounts,
+      eventType: row.eventType, status: row.status, submittedTeams: sum, monthlyCounts,
     });
   }
   return { events };

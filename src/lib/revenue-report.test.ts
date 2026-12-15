@@ -4,6 +4,7 @@ import { handleRevenueReport, validateEvents, REVENUE_LIMITS } from '../../supab
 const token = 'a'.repeat(40);
 const event = (over: Record<string, unknown> = {}) => ({
   id: 'e1', name: 'Event', startDate: '2026-12-01', season: '1', eventType: 'cheer_capture_only',
+  status: 'open_for_scoring',
   submittedTeams: 3, monthlyCounts: [{ month: '2026-11', count: 1 }, { month: '2026-12', count: 2 }], ...over,
 });
 const call = (auth: string | null, rows: unknown = [event()], method = 'GET', configured: string | undefined = token) => {
@@ -47,9 +48,22 @@ describe('revenue report contents', () => {
     const checked = validateEvents([event({ eventType: 'test_only' })]) as any;
     expect(checked.events[0].eventType).toBe('test_only');
   });
+  it.each(['open_for_scoring', 'completed', 'archived'])('preserves %s in the response without changing counts or inferring it from dates', async (status) => {
+    const rows = [event({ status, startDate: '2099-12-01' })];
+    const result = await call(`Bearer ${token}`, rows);
+    expect(result.status).toBe(200);
+    expect(result.body).toEqual({ version: 1, complete: true, generatedAt: '2026-12-15T16:00:00.000Z', events: rows });
+  });
+  it.each([undefined, null, '', 42])('rejects an invalid status (%s) rather than returning a partial report', async (status) => {
+    const result = await call(`Bearer ${token}`, [event({ status })]);
+    expect(result.status).toBe(500);
+    expect(result.body.complete).toBe(false);
+    expect(result.body.error).toBe('invalid_event_status');
+    expect(result.body.events).toBeUndefined();
+  });
   it('drops any field that is not part of the agreed format', () => {
     const checked = validateEvents([event({ coach_email: 'x@y.z', video_url: 'https://v' })]) as any;
-    expect(Object.keys(checked.events[0]).sort()).toEqual(['eventType', 'id', 'monthlyCounts', 'name', 'season', 'startDate', 'submittedTeams']);
+    expect(Object.keys(checked.events[0]).sort()).toEqual(['eventType', 'id', 'monthlyCounts', 'name', 'season', 'startDate', 'status', 'submittedTeams']);
   });
   it('never marks an inconsistent result complete', async () => {
     const bad = [

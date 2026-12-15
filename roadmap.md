@@ -1,5 +1,9 @@
 # Roadmap
 
+## Revenue report event status
+- [x] Add stored event status to the existing atomic aggregate and preserve it in endpoint validation, without changing credentials, access or counting rules.
+- [x] All 162 tests pass, including SQL-to-response checks for open_for_scoring/completed/archived and exact pre/post field/count equality. Deployed revenue-report; live SQL definition/grants verified, all 12 event counts/months unchanged, wrong credentials return 401. Successful live dashboard-secret call remains unexercised because its value is unavailable.
+
 ## AccuScore Scoresheet & Delivery
 - [x] Add reviewed-only standalone sending, confirmed delivery status, and fresh PDF preview/download on the request page; response sends include the updated sheet and stay on the request page.
 - [x] Verified Osseo's completed UCA request: DELIVERED reads from saved provider status, fresh three-page PDF downloads, confirmation names actual team/recipient, controlled send failure stays on page; mobile fits, no runtime errors, 13 tests passed. No coach emails or score changes made.
