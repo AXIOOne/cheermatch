@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useScoreFormInitialization } from '@/hooks/useScoreFormInitialization';
+import { useOnlineStatus, useLeaveWarning } from '@/hooks/useOnlineStatus';
+import { ScoreSaveStatus } from '@/components/judge/ScoreSaveStatus';
+import { scoreSaveErrorMessage } from '@/lib/score-save-safety';
 import VerbalCritiquePlayer from '@/components/admin/VerbalCritiquePlayer';
 import VerbalCritiqueRecorder, { type VerbalCritiqueHandle } from '@/components/judge/VerbalCritiqueRecorder';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -75,6 +78,8 @@ export default function SubmissionScoringDialog({
   const [reopenConfirmOpen, setReopenConfirmOpen] = useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const online = useOnlineStatus();
+  useLeaveWarning(open && dirty);
 
   // A fresh open (or a different submission) starts with nothing edited.
   useEffect(() => {
@@ -574,9 +579,11 @@ export default function SubmissionScoringDialog({
       queryClient.invalidateQueries({ queryKey: ['event-submissions-scoring', eventId] });
       toast({ title: args.markReviewed ? 'Score saved & marked reviewed' : 'Score saved' });
     },
-    onError: (e: any) => toast({ variant: 'destructive', title: 'Error', description: e.message }),
+    onError: (e: any) => toast({ variant: 'destructive', title: 'Not saved', description: scoreSaveErrorMessage(e) }),
     onSettled: () => setIsSaving(false),
   });
+  const resetSave = saveMutation.reset;
+  useEffect(() => { resetSave(); }, [selectedPanelId, submissionId, open, resetSave]);
 
   const reviewMutation = useMutation({
     mutationFn: async (markReviewed: boolean) => {
@@ -1295,6 +1302,16 @@ export default function SubmissionScoringDialog({
                   <VerbalCritiquePlayer scoreId={allScores?.find((s: any) => resolveScorePanelId(s) === selectedPanelId)?.id} />
                 )}
 
+                {!isCurrentPanelLocked && (
+                  <ScoreSaveStatus
+                    state={saveMutation.isPaused ? 'paused' : saveMutation.isError ? 'failed' : 'idle'}
+                    online={online}
+                    dirty={dirty}
+                    deviceBackup={false}
+                    errorMessage={saveMutation.isError ? scoreSaveErrorMessage(saveMutation.error) : null}
+                    onRetry={() => { if (saveMutation.variables) saveMutation.mutate(saveMutation.variables); }}
+                  />
+                )}
                 <div className="flex flex-col md:flex-row md:items-center gap-3">
                   <div className="flex items-center justify-between gap-4 p-3 rounded-lg border bg-warning/5 border-warning/30 flex-1">
                     <div>

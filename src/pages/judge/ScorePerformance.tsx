@@ -4,6 +4,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useScoreFormInitialization } from '@/hooks/useScoreFormInitialization';
+import { useScoreDraftGuard } from '@/hooks/useScoreDraftGuard';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { ScoreSaveStatus } from '@/components/judge/ScoreSaveStatus';
+import {
+  scoreBackupKey, readScoreBackup, clearScoreBackup, shouldRestoreScoreBackup,
+  shouldRetrySave, saveRetryDelay, scoreSaveErrorMessage, unconfirmedSaveError,
+} from '@/lib/score-save-safety';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
@@ -248,7 +259,7 @@ export default function ScorePerformance() {
     visibleSections.flatMap((s: any) => s.visibleFields.map((f: any) => f.id)),
     (template?.deduction_types || []).map((d: any) => d.id)]);
   const formReady = !!template && assignmentsReady && scoreReady;
-  useScoreFormInitialization(scoringScope, formReady, () => {
+  const hydrateFromServer = () => {
     if (!template) return;
     const allFields = visibleSections.flatMap((s: any) => s.visibleFields);
     if (existingScore) {
@@ -285,7 +296,57 @@ export default function ScorePerformance() {
       setDeductionWarnings(dw);
       setComments('');
     }
+  };
+
+  // Unsaved entries are mirrored to this device as they are typed, so a
+  // reload, crash or outage never costs the judge their work.
+  const draftState = useMemo(
+    () => ({ fieldScores, skillSelections, deductionCounts, deductionWarnings, comments }),
+    [fieldScores, skillSelections, deductionCounts, deductionWarnings, comments]
+  );
+  const backupKey = user?.id && submissionId ? scoreBackupKey(user.id, submissionId, assignedPanelId || panelParam) : null;
+  const scoreEditable = eventOpenForScoring && existingScore?.status !== 'submitted' && existingScore?.status !== 'locked';
+  const draftGuard = useScoreDraftGuard({
+    storageKey: backupKey,
+    enabled: formReady && scoreEditable,
+    state: draftState,
+    templateId: template?.id ?? null,
+    baseUpdatedAt: existingScore?.updated_at ?? null,
   });
+  const [restoredAt, setRestoredAt] = useState<string | null>(null);
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const online = useOnlineStatus();
+
+  useScoreFormInitialization(scoringScope, formReady, () => {
+    if (!template) return;
+    hydrateFromServer();
+    const backup = backupKey ? readScoreBackup(backupKey) : null;
+    const restore = eventOpenForScoring && shouldRestoreScoreBackup(backup, {
+      templateId: template.id,
+      status: existingScore?.status ?? null,
+      updatedAt: existingScore?.updated_at ?? null,
+    });
+    if (restore && backup) {
+      setFieldScores(backup.state.fieldScores || {});
+      setSkillSelections(backup.state.skillSelections || {});
+      setDeductionCounts(backup.state.deductionCounts || {});
+      setDeductionWarnings(backup.state.deductionWarnings || {});
+      setComments(backup.state.comments || '');
+      setRestoredAt(backup.savedAt);
+      draftGuard.begin(true);
+    } else {
+      if (backup && backupKey && eventOpenForScoring) clearScoreBackup(backupKey);
+      setRestoredAt(null);
+      draftGuard.begin(false);
+    }
+  });
+
+  const discardRestored = () => {
+    draftGuard.clearBackup();
+    hydrateFromServer();
+    setRestoredAt(null);
+    draftGuard.begin(false);
+  };
 
   // Clear field-level validation errors when the visible scoring form changes.
   useEffect(() => {
@@ -434,121 +495,140 @@ export default function ScorePerformance() {
     return Math.max(0, perfection);
   };
 
-  const saveMutation = useMutation({
-    mutationFn: async (args: { status: 'in_progress' | 'submitted'; needsReview?: boolean; reviewReason?: string | null }) => {
-      const { status, needsReview = false, reviewReason = null } = args;
-      if (!eventOpenForScoring) {
-        throw new Error('This event is not open for scoring yet. The admin must release it before scores can be saved.');
-      }
-      if (status === 'submitted' && belowMinFields.length > 0) {
-        throw new Error(`These fields are below their required minimum and must be scored before submitting: ${belowMinFields.map((f: any) => f.name).join(', ')}.`);
-      }
-      setIsSaving(true);
+  // Saving is written so it can be repeated safely: the score is looked up
+  // fresh each attempt, every step is checked, and the score is only marked
+  // submitted (and then read back) after all of its parts are stored.
+  const saveAttempt = useRef(0);
+  const performSave = async (args: { status: 'in_progress' | 'submitted'; needsReview?: boolean; reviewReason?: string | null }) => {
+    const { status, needsReview = false, reviewReason = null } = args;
+    if (!eventOpenForScoring) {
+      throw new Error('This event is not open for scoring yet. The admin must release it before scores can be saved.');
+    }
+    if (status === 'submitted' && belowMinFields.length > 0) {
+      throw new Error(`These fields are below their required minimum and must be scored before submitting: ${belowMinFields.map((f: any) => f.name).join(', ')}.`);
+    }
+    const attempt = saveAttempt.current++;
+    const savedSerialized = draftGuard.serialized.current;
+    setIsSaving(true);
+    const must = async (request: PromiseLike<{ error: any }>) => {
+      const { error } = await request;
+      if (error) throw error;
+    };
+
+    let lookup = sb.from('scores').select('id, status, panel_id')
+      .eq('submission_id', submissionId!).eq('judge_user_id', user!.id);
+    if (assignedPanelId) lookup = lookup.eq('panel_id', assignedPanelId);
+    const { data: found, error: findErr } = await lookup.order('created_at', { ascending: true });
+    if (findErr) throw findErr;
+    const foundRows = (found || []) as any[];
+    const current = assignedPanelId
+      ? foundRows[0] || null
+      : foundRows.find((r: any) => !r.panel_id) || foundRows[0] || null;
+    const alreadyFinal = !!current && (current.status === 'submitted' || current.status === 'locked');
+    // A repeated attempt can find the submission already stored when only the
+    // confirmation was lost; anything else that is final must not be changed.
+    const finishedByEarlierAttempt = alreadyFinal && attempt > 0 && status === 'submitted' && current.status === 'submitted';
+    if (alreadyFinal && !finishedByEarlierAttempt) {
+      throw new Error('This score has already been submitted. Contact an admin to make changes.');
+    }
+
+    let scoreId: string | null = current?.id ?? null;
+    if (!alreadyFinal) {
       const totalScore = calculateTotalScore();
       const dedTotal = calculateStructuredDeductions((template?.deduction_types || []) as any[], deductionCounts);
-      const detailRows = (scoreId: string) =>
-        visibleSections.flatMap((s: any) => s.visibleFields)
-          .map((field: any) => fieldScores[field.id])
-          .filter(Boolean)
-          .map(fs => ({
-          score_id: scoreId, field_id: fs.field_id,
-          points: fs.points, notes: fs.notes || null,
-        }));
-
-      const skillRowsFor = (scoreId: string) =>
-        Object.entries(skillSelections)
-          .filter(([, optId]) => !!optId)
-          .map(([skill_id, option_id]) => ({ score_id: scoreId, skill_id, option_id }));
-
-      const reviewFields = status === 'submitted'
-        ? { needs_review: needsReview, review_reason: needsReview ? reviewReason : null, reviewed_at: null, reviewed_by: null }
-        : {};
-
-      let savedScoreId: string | null = existingScore?.id ?? null;
-      if (existingScore) {
-        const { error } = await sb.from('scores').update({
-          total_score: totalScore, deductions: dedTotal, comments, status,
-          submitted_at: status === 'submitted' ? new Date().toISOString() : null,
-          ...reviewFields,
-        }).eq('id', existingScore.id);
-        if (error) throw error;
-        await sb.from('score_details').delete().eq('score_id', existingScore.id);
-        const rows = detailRows(existingScore.id);
-        if (rows.length) {
-          const { error: dErr } = await sb.from('score_details').insert(rows);
-          if (dErr) throw dErr;
-        }
-        await sb.from('score_deductions').delete().eq('score_id', existingScore.id);
-        const allDedIds = new Set<string>([
-          ...Object.keys(deductionCounts),
-          ...Object.keys(deductionWarnings),
-        ]);
-        const deds = Array.from(allDedIds)
-          .map((deduction_type_id) => ({
-            score_id: existingScore.id,
-            deduction_type_id,
-            count: deductionCounts[deduction_type_id] || 0,
-            warnings: deductionWarnings[deduction_type_id] || 0,
-          }))
-          .filter((d) => (d.count || 0) > 0 || (d.warnings || 0) > 0);
-        if (deds.length) { const { error: ee } = await sb.from('score_deductions').insert(deds); if (ee) throw ee; }
-        await sb.from('score_skill_selections').delete().eq('score_id', existingScore.id);
-        const skSel = skillRowsFor(existingScore.id);
-        if (skSel.length) {
-          const { error: sErr } = await sb.from('score_skill_selections').insert(skSel);
-          if (sErr) throw sErr;
-        }
+      if (scoreId) {
+        await must(sb.from('scores').update({ total_score: totalScore, deductions: dedTotal, comments }).eq('id', scoreId));
       } else {
         const { data: newScore, error } = await sb.from('scores').insert([{
           submission_id: submissionId, judge_user_id: user!.id, template_id: template!.id,
           panel_id: assignedPanelId || null,
-          total_score: totalScore, deductions: dedTotal, comments, status,
-          submitted_at: status === 'submitted' ? new Date().toISOString() : null,
-          ...reviewFields,
-        }]).select().single();
+          total_score: totalScore, deductions: dedTotal, comments,
+          status: 'in_progress', submitted_at: null,
+        }]).select('id').single();
         if (error) throw error;
-        savedScoreId = newScore.id;
-        const rows = detailRows(newScore.id);
-        if (rows.length) {
-          const { error: dErr } = await sb.from('score_details').insert(rows);
-          if (dErr) throw dErr;
-        }
-        const allDedIds = new Set<string>([
-          ...Object.keys(deductionCounts),
-          ...Object.keys(deductionWarnings),
-        ]);
-        const deds = Array.from(allDedIds)
-          .map((deduction_type_id) => ({
-            score_id: newScore.id,
-            deduction_type_id,
-            count: deductionCounts[deduction_type_id] || 0,
-            warnings: deductionWarnings[deduction_type_id] || 0,
-          }))
-          .filter((d) => (d.count || 0) > 0 || (d.warnings || 0) > 0);
-        if (deds.length) { const { error: ee } = await sb.from('score_deductions').insert(deds); if (ee) throw ee; }
-        const skSel = skillRowsFor(newScore.id);
-        if (skSel.length) {
-          const { error: sErr } = await sb.from('score_skill_selections').insert(skSel);
-          if (sErr) throw sErr;
-        }
+        scoreId = newScore.id;
       }
-      if (savedScoreId && eventRow?.verbal_critiques_enabled) {
-        await critiqueRef.current?.persist(savedScoreId, submissionId!);
-      }
-    },
-    onSuccess: (_, args) => {
+
+      const details = visibleSections.flatMap((s: any) => s.visibleFields)
+        .map((field: any) => fieldScores[field.id])
+        .filter(Boolean)
+        .map((fs: FieldScore) => ({ score_id: scoreId, field_id: fs.field_id, points: fs.points, notes: fs.notes || null }));
+      await must(sb.from('score_details').delete().eq('score_id', scoreId));
+      if (details.length) await must(sb.from('score_details').insert(details));
+
+      const deds = Array.from(new Set<string>([...Object.keys(deductionCounts), ...Object.keys(deductionWarnings)]))
+        .map((deduction_type_id) => ({
+          score_id: scoreId,
+          deduction_type_id,
+          count: deductionCounts[deduction_type_id] || 0,
+          warnings: deductionWarnings[deduction_type_id] || 0,
+        }))
+        .filter((d) => (d.count || 0) > 0 || (d.warnings || 0) > 0);
+      await must(sb.from('score_deductions').delete().eq('score_id', scoreId));
+      if (deds.length) await must(sb.from('score_deductions').insert(deds));
+
+      const skSel = Object.entries(skillSelections)
+        .filter(([, optId]) => !!optId)
+        .map(([skill_id, option_id]) => ({ score_id: scoreId, skill_id, option_id }));
+      await must(sb.from('score_skill_selections').delete().eq('score_id', scoreId));
+      if (skSel.length) await must(sb.from('score_skill_selections').insert(skSel));
+
+      // Last step: set the status, then read back what the portal stored.
+      const reviewFields = status === 'submitted'
+        ? { needs_review: needsReview, review_reason: needsReview ? reviewReason : null, reviewed_at: null, reviewed_by: null }
+        : {};
+      const { data: confirmed, error: statusErr } = await sb.from('scores').update({
+        status,
+        submitted_at: status === 'submitted' ? new Date().toISOString() : null,
+        ...reviewFields,
+      }).eq('id', scoreId).select('id, status').maybeSingle();
+      if (statusErr) throw statusErr;
+      if (!confirmed || confirmed.status !== status) throw unconfirmedSaveError();
+      const { count, error: countErr } = await sb.from('score_details')
+        .select('field_id', { count: 'exact', head: true }).eq('score_id', scoreId);
+      if (countErr) throw countErr;
+      if ((count ?? 0) !== details.length) throw unconfirmedSaveError();
+    }
+
+    if (scoreId && eventRow?.verbal_critiques_enabled) {
+      await critiqueRef.current?.persist(scoreId, submissionId!);
+    }
+    return savedSerialized;
+  };
+  const performSaveRef = useRef(performSave);
+  performSaveRef.current = performSave;
+
+  const saveMutation = useMutation({
+    mutationFn: (args: { status: 'in_progress' | 'submitted'; needsReview?: boolean; reviewReason?: string | null }) =>
+      performSaveRef.current(args),
+    // Connection problems are retried automatically; rule errors are not.
+    retry: shouldRetrySave,
+    retryDelay: saveRetryDelay,
+    onSuccess: (savedSerialized, args) => {
+      draftGuard.markSaved(savedSerialized);
+      setRestoredAt(null);
       queryClient.invalidateQueries({ queryKey: ['existing-score'] });
       queryClient.invalidateQueries({ queryKey: ['judge-scores'] });
       queryClient.invalidateQueries({ queryKey: ['score-tracking'] });
       queryClient.invalidateQueries({ queryKey: ['judge-existing-scores'] });
       if (args.status === 'submitted') {
+        draftGuard.clearBackup();
         toast({ title: args.needsReview ? 'Score submitted & flagged for review' : 'Score submitted!' });
         navigate('/judge/queue');
       } else toast({ title: 'Progress saved' });
     },
-    onError: (e: any) => toast({ variant: 'destructive', title: 'Error', description: e.message }),
+    onError: (e: any) => toast({ variant: 'destructive', title: 'Not saved', description: `${scoreSaveErrorMessage(e)} Your scores are kept on this device.` }),
     onSettled: () => setIsSaving(false),
   });
+  const startSave = (args: { status: 'in_progress' | 'submitted'; needsReview?: boolean; reviewReason?: string | null }) => {
+    saveAttempt.current = 0;
+    saveMutation.mutate(args);
+  };
+  const resetSave = saveMutation.reset;
+  useEffect(() => { resetSave(); }, [scoringScope, resetSave]);
+  const saveState = saveMutation.isPaused ? 'paused'
+    : saveMutation.isPending && saveMutation.failureCount > 0 ? 'retrying'
+    : saveMutation.isError ? 'failed' : 'idle';
 
   // Detect a panel already completed by someone else (e.g. an admin in the Scoring Control Panel).
   const { data: scoredByOther } = useQuery({
@@ -592,7 +672,10 @@ export default function ScorePerformance() {
       <div ref={headerRef} className="bg-background border-b sticky top-0 z-10">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/judge/queue')}>
+            <Button variant="ghost" size="icon" aria-label="Back to queue" onClick={() => {
+              if (draftGuard.dirty && !isLocked) setLeaveConfirmOpen(true);
+              else navigate('/judge/queue');
+            }}>
               <ArrowLeft className="w-5 h-5" />
             </Button>
             <div>
@@ -616,11 +699,11 @@ export default function ScorePerformance() {
               levelId={(submission.team as any)?.level_id} />
             {!isLocked && (
               <>
-                <Button variant="outline" onClick={() => saveMutation.mutate({ status: 'in_progress' })} disabled={isSaving || invalidFields.size > 0}>
+                <Button variant="outline" onClick={() => startSave({ status: 'in_progress' })} disabled={isSaving || invalidFields.size > 0}>
                   {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                   Save Draft
                 </Button>
-                <Button onClick={() => saveMutation.mutate({ status: 'submitted' })} disabled={isSaving || invalidFields.size > 0 || belowMinFields.length > 0}>
+                <Button onClick={() => startSave({ status: 'submitted' })} disabled={isSaving || invalidFields.size > 0 || belowMinFields.length > 0}>
                   {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Send className="w-4 h-4 mr-2" />}
                   Submit Score
                 </Button>
@@ -649,6 +732,19 @@ export default function ScorePerformance() {
             )}
           </div>
         </div>
+        {!isLocked && (
+          <ScoreSaveStatus
+            className="container mx-auto px-4 pb-3"
+            state={saveState}
+            online={online}
+            dirty={draftGuard.dirty}
+            deviceBackup
+            errorMessage={saveMutation.isError ? scoreSaveErrorMessage(saveMutation.error) : null}
+            restoredAt={restoredAt}
+            onRetry={() => { if (saveMutation.variables) startSave(saveMutation.variables); }}
+            onDiscardRestored={discardRestored}
+          />
+        )}
       </div>
 
       {/* Score Tracking: collapsible left drawer that overlays the scoring window */}
@@ -973,6 +1069,22 @@ export default function ScorePerformance() {
         )}
       </div>
 
+      <AlertDialog open={leaveConfirmOpen} onOpenChange={setLeaveConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+            <AlertDialogDescription>
+              These scores are not saved to the portal yet. They are kept on this device and will be restored when you
+              reopen this team here, but nobody else can see them until you save.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Stay and save</AlertDialogCancel>
+            <AlertDialogAction onClick={() => navigate('/judge/queue')}>Leave</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog open={flagDialogOpen} onOpenChange={setFlagDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -1008,7 +1120,7 @@ export default function ScorePerformance() {
                   return;
                 }
                 setFlagDialogOpen(false);
-                saveMutation.mutate({ status: 'submitted', needsReview: true, reviewReason: flagReason.trim() });
+                startSave({ status: 'submitted', needsReview: true, reviewReason: flagReason.trim() });
               }}
               disabled={isSaving || !flagReason.trim() || invalidFields.size > 0 || belowMinFields.length > 0}
               className="bg-warning text-warning-foreground hover:bg-warning/90"

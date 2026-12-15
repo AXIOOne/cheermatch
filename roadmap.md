@@ -1,5 +1,10 @@
 # Roadmap
 
+## Scoring-interruption safeguards
+- [x] Judge scoring: device backup of unsaved entries with restore after reload, automatic retry on connection failures with a persistent Not saved banner, submission confirmed by read-back, offline indicator and leave warnings. 185 tests pass; simulated-outage browser run verified restore, retry, failure banner, confirmed save and leave prompt with all writes stubbed (no real score saved).
+- [x] Admin scoring window: persistent Not saved banner with Try again, offline indicator and close-tab warning (no device backup or auto-retry there). Not exercised in the running app.
+- [ ] Publish so judges on the live site get the safeguards; a real judge save on the live database has not been exercised.
+
 ## Portal access denied for all accounts
 - [x] Restore hosted backend connectivity, then verify admin and judge roles load without Access Denied.
 - [x] Backend restarted and reported healthy; roles intact (32 admin, 154 judge, 803 gym_coach, 3 portal_admin). Signed-in check loaded the admin and judge portals with no Access Denied and no console errors; live portal pages all respond. Mobile coach app uses its own sign-in and was not exercised.
