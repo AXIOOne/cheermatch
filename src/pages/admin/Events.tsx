@@ -23,6 +23,7 @@ import { Plus, Calendar, Loader2, Pencil, Trash2, Search, BarChart3, Users, Trop
 import { format, parseISO } from 'date-fns';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { eventStatusBadgeClass, eventStatusChartColor, eventStatusLabel } from '@/lib/event-status-colors';
+import { DEFAULT_EVENT_TYPE, EVENT_TYPES, EVENT_TYPE_VALUES } from '@/lib/event-types';
 
 const DISCIPLINES = [
   { value: 'allstar_cheer', label: 'All-Star Cheer' },
@@ -62,6 +63,7 @@ const eventSchema = z.object({
   end_date: z.string().min(1, 'End date is required'),
   time_zone: z.string().min(1, 'Time zone is required'),
   discipline: z.enum(['allstar_cheer','allstar_dance','nca_cheer','nca_dance','uca_cheer','uca_dance','usa_cheer','usa_dance']),
+  event_type: z.enum(EVENT_TYPE_VALUES),
   accuscore_end_at: z.string().optional(),
   accuscore_enabled: z.boolean().default(true),
   score_tracking_enabled: z.boolean().default(false),
@@ -117,6 +119,7 @@ export default function Events() {
       end_date: '',
       time_zone: 'America/New_York',
       discipline: 'allstar_cheer',
+      event_type: DEFAULT_EVENT_TYPE,
       accuscore_end_at: '',
       accuscore_enabled: true,
       score_tracking_enabled: false,
@@ -193,6 +196,7 @@ export default function Events() {
         end_date: data.end_date,
         time_zone: data.time_zone,
         discipline: data.discipline,
+        event_type: data.event_type,
         accuscore_end_at: localInputToIso(data.accuscore_end_at, data.time_zone),
         accuscore_enabled: data.accuscore_enabled,
         score_tracking_enabled: data.score_tracking_enabled,
@@ -247,6 +251,7 @@ export default function Events() {
         end_date: data.end_date,
         time_zone: data.time_zone,
         discipline: data.discipline,
+        event_type: data.event_type,
         accuscore_end_at: localInputToIso(data.accuscore_end_at, data.time_zone),
         accuscore_enabled: data.accuscore_enabled,
         score_tracking_enabled: data.score_tracking_enabled,
@@ -322,6 +327,7 @@ export default function Events() {
       end_date: event.end_date,
       time_zone: event.time_zone || 'America/New_York',
       discipline: event.discipline || 'allstar_cheer',
+      event_type: event.event_type || DEFAULT_EVENT_TYPE,
       accuscore_end_at: isoToLocalInput(event.accuscore_end_at, event.time_zone || 'America/New_York'),
       accuscore_enabled: (event as any).accuscore_enabled ?? true,
       score_tracking_enabled: (event as any).score_tracking_enabled ?? false,
@@ -428,6 +434,30 @@ export default function Events() {
                       )}
                     />
                   </div>
+                  <FormField
+                    control={form.control}
+                    name="event_type"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Event Type</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Select an event type" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {EVENT_TYPES.map((t) => (
+                              <SelectItem key={t.value} value={t.value}>
+                                {t.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <div className="grid grid-cols-2 gap-4">
                     <FormField
                       control={form.control}

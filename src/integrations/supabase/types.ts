@@ -653,6 +653,7 @@ export type Database = {
           duration_of_capture: number
           end_date: string
           end_time: string
+          event_type: string
           event_uuid: string | null
           hide_from_leaderboard: boolean
           hide_from_website: boolean
@@ -700,6 +701,7 @@ export type Database = {
           duration_of_capture?: number
           end_date: string
           end_time?: string
+          event_type?: string
           event_uuid?: string | null
           hide_from_leaderboard?: boolean
           hide_from_website?: boolean
@@ -746,6 +748,7 @@ export type Database = {
           duration_of_capture?: number
           end_date?: string
           end_time?: string
+          event_type?: string
           event_uuid?: string | null
           hide_from_leaderboard?: boolean
           hide_from_website?: boolean
