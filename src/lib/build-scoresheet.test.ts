@@ -82,3 +82,37 @@ describe.each([
     expect(sheet.deduction_report.total).toBe(2);
   });
 });
+
+describe.each([
+  ['downloaded PDF', buildScoresheet],
+  ['emailed PDF', buildEmailScoresheet],
+])('%s category pairing', (_name, buildScoresheet) => {
+  it('combines Pyramid difficulty and execution into one scoresheet row', () => {
+    const sheet = buildScoresheet({
+      ...baseInput,
+      fields: [
+        {
+          id: 'pyramid-difficulty', name: 'Pyramid', section_id: 'b1',
+          section_order: 0, field_order: 3, score_type: 'difficulty', max_points: 10,
+        },
+        {
+          id: 'pyramid-execution', name: 'Pyramid', section_id: 'b2',
+          section_order: 1, field_order: 1, score_type: 'execution', max_points: 10,
+        },
+      ] as any,
+      submitted_scores: [{
+        ...j2Score,
+        details: [
+          { field_id: 'pyramid-difficulty', points: 8.5 },
+          { field_id: 'pyramid-execution', points: 9 },
+        ],
+      }] as any,
+    });
+
+    expect(sheet.rows).toEqual([{
+      name: 'Pyramid', max_value: 20, difficulty: 8.5, execution: 9, score: 17.5,
+    }]);
+    expect(sheet.total_max).toBe(20);
+    expect(sheet.raw_score).toBe(17.5);
+  });
+});
