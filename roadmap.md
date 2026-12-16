@@ -86,3 +86,6 @@
 - "Password Protection Disabled" security warning unresolved
 - Score History hidden from judges (for now): nav link, route, help article and manual section removed; src/pages/judge/ScoreHistory.tsx kept so it can be restored on request
 - Chrome error report not reproduced (awaiting exact error/screenshot)
+
+## All Star tumbling point correction (Dec 16)
+- [x] 8 submitted T1 scores (3rd Degree, Apex, Bad Legends, Frenzy, Gossip, Int3grity, STEEL, Xcellence) stored tumbling points 1.0 above the selected choice; 16 entries lowered by 1.0 and panel totals recalculated (previous totals: 105.71, 100.95, 97.14, 107.62, 106.67, 103.33, 106.67, 108.10). No mismatches or over-maximum dropdown points remain.
