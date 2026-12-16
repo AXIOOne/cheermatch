@@ -1123,6 +1123,7 @@ export default function SubmissionScoringDialog({
                                     .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0));
                                   const currentPoints = fieldScores[f.id]?.points;
                                   const selectedOpt = opts.find((o: any) => resolvePoints(o) === Number(currentPoints));
+                                  const hasUnmatchedSavedPoints = currentPoints !== undefined && currentPoints !== null && !selectedOpt;
                                   return (
                                     <Select
                                       value={selectedOpt?.id ?? undefined}
@@ -1132,7 +1133,7 @@ export default function SubmissionScoringDialog({
                                       }}
                                       disabled={isCurrentPanelLocked}
                                     >
-                                      <SelectTrigger><SelectValue placeholder="Choose..." /></SelectTrigger>
+                                      <SelectTrigger><SelectValue placeholder={hasUnmatchedSavedPoints ? `Saved score: ${Number(currentPoints).toFixed(2)}` : "Choose..."} /></SelectTrigger>
                                       <SelectContent>
                                         {opts.map((opt: any) => (
                                           <SelectItem key={opt.id} value={opt.id}>
