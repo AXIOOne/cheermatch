@@ -1,3 +1,4 @@
+import { currentTemplateId, currentTemplateDetails, currentTemplateDeductions } from '../_shared/current-template-scores.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { Resend } from 'https://esm.sh/resend@4.0.0'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
@@ -127,7 +128,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
             field:scoring_fields(id, name, max_points, section_id, score_type, display_order,
               section:scoring_sections(id, name, display_order))
           ),
-          deduction_items:score_deductions(deduction_type_id, count, warnings)
+          deduction_items:score_deductions(deduction_type_id, count, warnings, deduction_type:deduction_types(name))
         )
 
       `)
@@ -242,24 +243,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // Build PDF scoresheet
     const fieldMap = new Map<string, RawField>();
 
-    // Derive show_comments from any submitted score's template
-    const tplWithFlag = submittedScores
-      .map((s: any) => Array.isArray(s.template) ? s.template[0] : s.template)
-      .find((t: any) => t && t.show_comments_on_scoresheet);
-    const showComments = !!tplWithFlag;
-
-    // Resolve template: prefer submitted score's template, then the division's
-    // template, then any event-bound template, then the global default.
-    let templateId: string | null = submittedScores[0]?.template_id ?? null;
-    if (!templateId) {
-      const links = ((division as any)?.discipline_links || []) as Array<{ discipline: string; scoring_template_id: string | null }>;
-      const eventDiscipline = (event as any)?.discipline ?? null;
-      templateId =
-        links.find((l) => l.discipline === eventDiscipline)?.scoring_template_id ??
-        (links.length === 1 ? links[0].scoring_template_id : null) ??
-        (division as any)?.scoring_template_id ??
-        null;
-    }
+    let showComments = false;
+    let templateId = currentTemplateId(division as any, event?.discipline);
     if (!templateId && event?.id) {
       const { data: tpls } = await supabase
         .from('scoring_templates')
@@ -314,25 +299,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    // Safety net: pull in any legacy field referenced by score_details
-    submittedScores.forEach((s: any) => {
-      (s.score_details || []).forEach((d: any) => {
-        const f = Array.isArray(d.field) ? d.field[0] : d.field;
-        if (!f || fieldMap.has(f.id)) return;
-        const section = Array.isArray(f.section) ? f.section[0] : f.section;
-        fieldMap.set(f.id, {
-          id: f.id,
-          name: f.name,
-          max_points: Number(f.max_points || 0),
-          score_type: ((f.score_type as ScoreType) || 'difficulty'),
-          section_id: f.section_id,
-          section_name: section?.name || '',
-          section_order: section?.display_order ?? 0,
-          field_order: f.display_order ?? 0,
-        });
-      });
-    });
-
     const sheetData = buildScoresheet({
       team_name: team.name || team.gym_name || 'Team',
       gym_name: team.gym_name,
@@ -351,25 +317,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
           judge_label: panel?.name || panel?.abbreviation || null,
           panel_name: panel?.name || null,
           panel_abbreviation: panel?.abbreviation || null,
-          deduction_items: (s.deduction_items || []).map((it: any) => ({
-            deduction_type_id: it.deduction_type_id,
-            count: Number(it.count || 0),
-            warnings: Number(it.warnings || 0),
-          })),
-          details: (s.score_details || []).map((d: any) => {
-            const fid = (Array.isArray(d.field) ? d.field[0] : d.field)?.id;
-            const ov = overrideLookup[s.id]?.[fid];
-            return {
-              field_id: fid,
-              points: ov !== undefined ? ov : Number(d.points || 0),
-            };
-          }),
+          deduction_items: currentTemplateDeductions(s.deduction_items || [], deductionCatalog),
+          details: currentTemplateDetails(s.score_details || [], Array.from(fieldMap.values()), overrideLookup[s.id]),
         };
       }),
     });
 
     if (templateId) {
-      const { data: lbl } = await supabase.from('scoring_templates').select('difficulty_label, execution_label').eq('id', templateId).maybeSingle();
+      const { data: lbl } = await supabase.from('scoring_templates').select('difficulty_label, execution_label, show_comments_on_scoresheet').eq('id', templateId).maybeSingle();
+      showComments = !!lbl?.show_comments_on_scoresheet;
+      sheetData.show_comments = showComments;
       sheetData.difficulty_label = (lbl as any)?.difficulty_label;
       sheetData.execution_label = (lbl as any)?.execution_label;
     }

@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { buildScoresheet, type RawField, type ScoreType } from '@/lib/build-scoresheet';
 import { buildScoresheetPdf, downloadPdf } from '@/lib/scoresheet-pdf';
-import { pickDivisionTemplateId } from '@/lib/scoring';
+import { currentTemplateId, currentTemplateDetails, currentTemplateDeductions } from '../../supabase/functions/_shared/current-template-scores';
 
 const sb = supabase as any;
 
@@ -34,7 +34,7 @@ export async function generateSubmissionScoresheetBytes(
         field:scoring_fields(id, name, max_points, section_id, score_type, display_order,
           section:scoring_sections(id, name, display_order))
       ),
-      deduction_items:score_deductions(deduction_type_id, count, warnings)
+      deduction_items:score_deductions(deduction_type_id, count, warnings, deduction_type:deduction_types(name))
     `)
     .eq('submission_id', submissionId);
   if (scoresErr) throw scoresErr;
@@ -57,18 +57,7 @@ export async function generateSubmissionScoresheetBytes(
 
   let show_comments = false;
   let deduction_catalog: Array<{ id: string; name: string; points: number; display_order: number }> = [];
-  let templateId: string | null = usable[0]?.template_id ?? null;
-
-  // If no submitted scores yet, resolve the template the same way the judge UI
-  // does: prefer the division's template, then any event-bound template, then
-  // the global default. This ensures every criterion row renders even before
-  // scores are submitted.
-  if (!templateId) {
-    templateId = pickDivisionTemplateId(
-      (submission as any).team?.division,
-      (submission as any).event?.discipline
-    );
-  }
+  let templateId = currentTemplateId(submission.team?.division, submission.event?.discipline);
   if (!templateId) {
     const { data: tpls } = await sb
       .from('scoring_templates')
@@ -132,26 +121,6 @@ export async function generateSubmissionScoresheetBytes(
     });
   }
 
-  // Safety net: include any field referenced by an existing score detail that
-  // isn't in the template lookup (e.g. a legacy field that was deleted).
-  usable.forEach((s: any) => {
-    (s.details || []).forEach((d: any) => {
-      const f = Array.isArray(d.field) ? d.field[0] : d.field;
-      if (!f || fieldMap.has(f.id)) return;
-      const section = Array.isArray(f.section) ? f.section[0] : f.section;
-      fieldMap.set(f.id, {
-        id: f.id,
-        name: f.name,
-        max_points: Number(f.max_points || 0),
-        score_type: ((f.score_type as ScoreType) || 'difficulty'),
-        section_id: f.section_id,
-        section_name: section?.name || '',
-        section_order: section?.display_order ?? 0,
-        field_order: f.display_order ?? 0,
-      });
-    });
-  });
-
   const team = submission.team;
   const data = buildScoresheet({
     team_name: team?.name || team?.gym_name || 'Team',
@@ -171,19 +140,8 @@ export async function generateSubmissionScoresheetBytes(
         judge_label: panel?.name || panel?.abbreviation || null,
         panel_name: panel?.name || null,
         panel_abbreviation: panel?.abbreviation || null,
-        deduction_items: (s.deduction_items || []).map((it: any) => ({
-          deduction_type_id: it.deduction_type_id,
-          count: Number(it.count || 0),
-          warnings: Number(it.warnings || 0),
-        })),
-        details: (s.details || []).map((d: any) => {
-          const fid = (Array.isArray(d.field) ? d.field[0] : d.field)?.id;
-          const ov = overrideLookup[s.id]?.[fid];
-          return {
-            field_id: fid,
-            points: ov !== undefined ? ov : Number(d.points || 0),
-          };
-        }),
+        deduction_items: currentTemplateDeductions(s.deduction_items || [], deduction_catalog),
+        details: currentTemplateDetails(s.details || [], Array.from(fieldMap.values()), overrideLookup[s.id]),
       };
     }),
   });

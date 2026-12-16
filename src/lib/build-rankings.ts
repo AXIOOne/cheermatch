@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { buildScoresheet, type RawField, type ScoreType } from '@/lib/build-scoresheet';
-import { pickDivisionTemplateId } from '@/lib/scoring';
+import { currentTemplateId, currentTemplateDetails, currentTemplateDeductions } from '../../supabase/functions/_shared/current-template-scores';
 import { formatTeamLabel, disambiguateLabels } from '@/lib/utils';
 
 const sb = supabase as any;
@@ -108,8 +108,8 @@ export async function fetchEventScoringData(eventId: string): Promise<EventScori
     .select(`
       id, submission_id, deductions, status, template_id,
       panel:judge_panels(name, abbreviation),
-      details:score_details(points, field:scoring_fields(id)),
-      deduction_items:score_deductions(deduction_type_id, count, warnings)
+      details:score_details(points, field:scoring_fields(id, name, score_type, section:scoring_sections(name))),
+      deduction_items:score_deductions(deduction_type_id, count, warnings, deduction_type:deduction_types(name))
     `)
     .in('submission_id', submissionIds)
     .eq('status', 'submitted');
@@ -136,7 +136,7 @@ export async function fetchEventScoringData(eventId: string): Promise<EventScori
     });
   }
 
-  // Resolve the template per submission (score template -> division template -> event default -> global default)
+  // Resolve the current division template, then event/global defaults (never a historical score template).
   let eventTemplateId: string | null = null;
   {
     const { data: tpls } = await sb
@@ -160,10 +160,8 @@ export async function fetchEventScoringData(eventId: string): Promise<EventScori
 
   const templateBySubmission = new Map<string, string | null>();
   submissions.forEach((sub: any) => {
-    const subScores = scoresBySubmission.get(sub.id) || [];
     const tid =
-      subScores[0]?.template_id ??
-      pickDivisionTemplateId(sub.team?.division, eventDiscipline) ??
+      currentTemplateId(sub.team?.division, eventDiscipline) ??
       eventTemplateId ??
       globalTemplateId ??
       null;
@@ -233,8 +231,10 @@ export async function fetchEventScoringData(eventId: string): Promise<EventScori
 /** Map a raw score row's details into field/points pairs with overrides applied. */
 export function scoreDetailPoints(
   score: any,
-  overrideLookup: Record<string, Record<string, number>>
+  overrideLookup: Record<string, Record<string, number>>,
+  fields?: RawField[]
 ): Array<{ field_id: string; points: number }> {
+  if (fields) return currentTemplateDetails(score.details || [], fields, overrideLookup[score.id]);
   return (score.details || []).map((d: any) => {
     const fid = (Array.isArray(d.field) ? d.field[0] : d.field)?.id;
     const ov = overrideLookup[score.id]?.[fid];
@@ -271,12 +271,8 @@ export function buildRankingRows(ctx: EventScoringData): RankingRow[] {
           deductions: Number(s.deductions || 0),
           panel_name: panel?.name || null,
           panel_abbreviation: panel?.abbreviation || null,
-          deduction_items: (s.deduction_items || []).map((it: any) => ({
-            deduction_type_id: it.deduction_type_id,
-            count: Number(it.count || 0),
-            warnings: Number(it.warnings || 0),
-          })),
-          details: scoreDetailPoints(s, ctx.overrideLookup),
+          deduction_items: currentTemplateDeductions(s.deduction_items || [], (tid && ctx.catalogByTemplate.get(tid)) || []),
+          details: scoreDetailPoints(s, ctx.overrideLookup, fields),
         };
       }),
     });

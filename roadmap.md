@@ -1,5 +1,9 @@
 # Roadmap
 
+## Current division scoresheet templates
+- [x] Downloads, email attachments, standings and averages use the current division template with corresponding saved entries; current field IDs take precedence over historical copies, and old-only criteria never add maximums.
+- [x] 214 tests pass. Signed-in downloads verified Gremlins/Jr. Midgets at 42.50 and Shade at 92.00; Gremlins Jumps is 2.00 + 1.30 and standings match 88.69%. All 14 PDF pages visually checked with no clipping/overlap. Browser/email renderers produced identical submitted-fixture text; email sender deployed, but no real email was sent. Preview can still include drafts; downloads and emails use submitted scores only. Full review-resolver consolidation remains outside this request.
+
 ## Portal spinning across multiple accounts (Dec 16)
 - [x] Hosted backend recovered and now responds normally; database and connection pool are up with low connection usage. Signed-in admin dashboard and public sign-in page both loaded with no spinner, runtime errors or server failures; no app-code or data changes were needed.
 

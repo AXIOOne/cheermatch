@@ -54,10 +54,10 @@ function colKey(name: string): string {
 }
 
 /** Average per field id across the submitted judge scores (overrides applied). */
-function fieldAverages(scores: any[], overrides: EventScoringData['overrideLookup']) {
+function fieldAverages(scores: any[], overrides: EventScoringData['overrideLookup'], fields: RawField[]) {
   const buckets = new Map<string, number[]>();
   for (const s of scores) {
-    for (const d of scoreDetailPoints(s, overrides)) {
+    for (const d of scoreDetailPoints(s, overrides, fields)) {
       if (!d.field_id) continue;
       const list = buckets.get(d.field_id) || [];
       list.push(Number(d.points || 0));
@@ -148,7 +148,7 @@ export async function fetchEventAverages(eventId: string): Promise<AverageSectio
 
     const rows: AverageTeamRow[] = g.subs.map((sub: any) => {
       const scores = ctx.scoresBySubmission.get(sub.id) || [];
-      const avgs = fieldAverages(scores, ctx.overrideLookup);
+      const avgs = fieldAverages(scores, ctx.overrideLookup, fields);
       const tid = ctx.templateBySubmission.get(sub.id);
       const teamFieldIds = new Set(
         ((tid && ctx.fieldsByTemplate.get(tid)) || []).map((f) => f.id)
