@@ -14,6 +14,12 @@ describe('AccuScore scoresheet sending', () => {
     expect(canSendAccuscoreScoresheet(true, true, 'unknown', false)).toBe(false);
     expect(canSendAccuscoreScoresheet(true, true, 'failed', true)).toBe(false);
   });
+  it('releases an interrupted send for one deliberate resend, but never while busy or unreviewed', () => {
+    expect(canSendAccuscoreScoresheet(true, true, 'unknown', false, true)).toBe(true);
+    expect(canSendAccuscoreScoresheet(true, true, 'sending', false, true)).toBe(true);
+    expect(canSendAccuscoreScoresheet(true, true, 'unknown', true, true)).toBe(false);
+    expect(canSendAccuscoreScoresheet(false, true, 'unknown', false, true)).toBe(false);
+  });
   it('fails closed while delivery status is unavailable', () => {
     expect(canSendAccuscoreScoresheet(true, false, undefined, false)).toBe(false);
   });

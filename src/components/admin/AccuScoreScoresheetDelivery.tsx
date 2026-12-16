@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { generateSubmissionScoresheetBytes, downloadSubmissionScoresheet } from '@/lib/download-submission-scoresheet';
 import { downloadPdf } from '@/lib/scoresheet-pdf';
 import { canSendAccuscoreScoresheet } from '@/lib/accuscore-scoresheet';
-import type { DeliveryStatus } from '../../../supabase/functions/_shared/scoresheet-delivery';
+import { canRetryInterruptedSend, type DeliveryStatus } from '../../../supabase/functions/_shared/scoresheet-delivery';
 
 const labels: Record<DeliveryStatus, string> = { sending: 'SENDING', sent: 'SENT', delivered: 'DELIVERED', delayed: 'DELAYED', failed: 'FAILED', bounced: 'FAILED · BOUNCED', complained: 'COMPLAINT', unknown: 'UNCONFIRMED' };
 
@@ -59,9 +59,10 @@ export default function AccuScoreScoresheetDelivery({ submissionId, eventId, tea
   }, [eventId, submissionId, qc]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
   const status = data?.delivery?.status as DeliveryStatus | undefined;
+  const interrupted = canRetryInterruptedSend(data?.delivery as any);
   const mutation = useMutation({
     mutationFn: async () => {
-      const { data: result, error: sendError } = await supabase.functions.invoke('send-scoresheet-email', { body: { submissionId } });
+      const { data: result, error: sendError } = await supabase.functions.invoke('send-scoresheet-email', { body: { submissionId, ...(interrupted ? { retryInterrupted: true } : {}) } });
       if (sendError) {
         const details = sendError instanceof FunctionsHttpError ? await sendError.context.json().catch(() => null) : null;
         throw new Error(details?.error || sendError.message);
@@ -76,7 +77,7 @@ export default function AccuScoreScoresheetDelivery({ submissionId, eventId, tea
       void qc.invalidateQueries({ queryKey: ['scoresheet-sent'] });
     },
   });
-  const available = canSendAccuscoreScoresheet(reviewed, isSuccess && !error, status, busy || mutation.isPending);
+  const available = canSendAccuscoreScoresheet(reviewed, isSuccess && !error, status, busy || mutation.isPending, interrupted);
   useEffect(() => { onAvailabilityChange(available); }, [available, onAvailabilityChange]);
   const showPdf = async (download: boolean) => {
     setPdfBusy(true);
@@ -108,7 +109,7 @@ export default function AccuScoreScoresheetDelivery({ submissionId, eventId, tea
       {pdfBusy && <Loader2 className="w-4 h-4 animate-spin self-center" />}
     </div>
     <AlertDialog open={confirm} onOpenChange={setConfirm}>
-      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Send updated scoresheet?</AlertDialogTitle><AlertDialogDescription>The current reviewed scoresheet for {data?.teamName || teamName} will be emailed to {data?.email}. This does not send or change the AccuScore response. Sending again emails the coach again.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction disabled={!available} onClick={() => mutation.mutate()}>Send Scoresheet</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+      <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Send updated scoresheet?</AlertDialogTitle><AlertDialogDescription>The current reviewed scoresheet for {data?.teamName || teamName} will be emailed to {data?.email}. This does not send or change the AccuScore response. Sending again emails the coach again.{interrupted && ' The earlier send was interrupted before the email service confirmed it, so the coach may already have it.'}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction disabled={!available} onClick={() => mutation.mutate()}>Send Scoresheet</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
     </AlertDialog>
     <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
       <DialogContent className="max-w-5xl"><DialogHeader><DialogTitle>Scoresheet Preview — {data?.teamName || teamName}</DialogTitle></DialogHeader>
