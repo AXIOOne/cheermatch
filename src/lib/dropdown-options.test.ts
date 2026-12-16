@@ -14,18 +14,18 @@ const correctedTumblingOptions = legacyTumblingOptions.map((option) => ({
 }));
 
 describe('dropdown option points and saved selections', () => {
-  it.each([
-    [1.5, 'low', '0.5'],
-    [2, 'medium', '1.0'],
-    [2.5, 'high', '1.5'],
-  ])('recovers the exact original selection for saved points %s', (points, id, label) => {
-    const selected = resolveSelectedDropdownOption(correctedTumblingOptions, points, id);
-    expect(selected?.id).toBe(id);
-    expect(selected?.label).toBe(label);
+  it('never shows a choice whose points differ from the saved points', () => {
+    // Saved 2.5 with the 1.5 choice linked: 1.5 must not appear selected.
+    expect(resolveSelectedDropdownOption(correctedTumblingOptions, 2.5, 'high')).toBeUndefined();
   });
 
-  it('distinguishes a new 1.5 selection from an original 0.5 with the same legacy points', () => {
-    expect(resolveSelectedDropdownOption(correctedTumblingOptions, 1.5, 'low')?.label).toBe('0.5');
+  it('shows the choice matching the saved points when the linked choice disagrees', () => {
+    expect(resolveSelectedDropdownOption(correctedTumblingOptions, 1, 'high')?.label).toBe('1.0');
+  });
+
+  it('keeps the linked choice when its points equal the saved points', () => {
+    const tied = [{ id: 'a', label: 'Most', value: 0.5 }, { id: 'b', label: 'Majority', value: 0.5 }];
+    expect(resolveSelectedDropdownOption(tied, 0.5, 'b')?.id).toBe('b');
     expect(resolveSelectedDropdownOption(correctedTumblingOptions, 1.5, 'high')?.label).toBe('1.5');
   });
 

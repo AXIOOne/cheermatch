@@ -26,11 +26,20 @@ export function findDropdownOptionByPoints<T extends DropdownOptionLike>(
   return options.find((option) => dropdownOptionPoints(option) === numericPoints);
 }
 
+/**
+ * The saved points are what every report uses, so the choice shown must award
+ * exactly those points. A saved choice whose points differ (for example after
+ * an admin override or a template correction) is not shown as selected; the
+ * choice matching the points is, or none, so the caller shows the saved score.
+ */
 export function resolveSelectedDropdownOption<T extends DropdownOptionLike>(
   options: T[],
   points: number | string | null | undefined,
   optionId: string | null | undefined,
 ): T | undefined {
   const savedSelection = optionId ? options.find((option) => option.id === optionId) : undefined;
-  return savedSelection ?? findDropdownOptionByPoints(options, points);
+  if (savedSelection && (points === null || points === undefined || points === '' || dropdownOptionPoints(savedSelection) === Number(points))) {
+    return savedSelection;
+  }
+  return findDropdownOptionByPoints(options, points);
 }
