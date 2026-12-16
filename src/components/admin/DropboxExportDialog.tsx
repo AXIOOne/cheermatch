@@ -99,6 +99,7 @@ export function DropboxExportDialog({ open, onOpenChange, eventId, eventName, su
     (async () => {
       setRunning(true); stop.current = false; const myRun = ++runId.current;
       let left = stuck;
+      const resend: string[] = [];
       while (left.length && runId.current === myRun) {
         const next: string[] = [];
         for (const id of left) {
@@ -106,13 +107,17 @@ export function DropboxExportDialog({ open, onOpenChange, eventId, eventName, su
             const r = await dropboxCall({ action: 'check', submission_id: id });
             qc.invalidateQueries({ queryKey: ['dropbox-exports', eventId] });
             if (r?.status === 'transferring') next.push(id);
+            else if (r?.status === 'failed' && shouldRetryTransfer(r.error, 1)) resend.push(id);
           } catch (e) { setCheckError((e as Error).message); next.push(id); }
         }
         left = next;
         qc.invalidateQueries({ queryKey: ['dropbox-exports', eventId] });
         if (left.length) await sleep(4000);
       }
-      if (runId.current === myRun) setRunning(false);
+      if (runId.current !== myRun) return;
+      // Transfers Dropbox could not fetch while the window was closed are sent again.
+      if (resend.length) await exportAll(resend);
+      else setRunning(false);
     })();
   }, [open, rows, running, st?.connected, eventId, qc]);
 
