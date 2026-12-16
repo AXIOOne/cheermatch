@@ -30,12 +30,13 @@ import { useToast } from '@/hooks/use-toast';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ArrowLeft, Save, Send, Loader2, Play, RotateCcw, Flag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { calculateStructuredDeductions, sortByDisplayOrder, isFieldVisibleToJudge, pickDivisionTemplateId } from '@/lib/scoring';
+import { dropdownOptionPoints, resolveSelectedDropdownOption } from '@/lib/dropdown-options';
 import { ScoreTrackingTable } from '@/components/judge/ScoreTrackingTable';
 import { RubricReferenceSheet } from '@/components/judge/RubricReferenceSheet';
 import VideoPlayer from '@/components/video/VideoPlayer';
 import VerbalCritiqueRecorder, { type VerbalCritiqueHandle } from '@/components/judge/VerbalCritiqueRecorder';
 
-interface FieldScore { field_id: string; points: number; notes: string; }
+interface FieldScore { field_id: string; points: number; notes: string; dropdown_option_id?: string | null; }
 const sb = supabase as any;
 
 const single = (value: any) => Array.isArray(value) ? value[0] : value;
@@ -265,7 +266,7 @@ export default function ScorePerformance() {
     if (existingScore) {
       const loaded: Record<string, FieldScore> = {};
       (existingScore.details || []).forEach((d: any) => {
-        loaded[d.field_id] = { field_id: d.field_id, points: Number(d.points), notes: d.notes || '' };
+        loaded[d.field_id] = { field_id: d.field_id, points: Number(d.points), notes: d.notes || '', dropdown_option_id: d.dropdown_option_id || null };
       });
       setFieldScores(loaded);
       const sel: Record<string, string> = {};
@@ -468,8 +469,8 @@ export default function ScorePerformance() {
     });
   }, [skillSelections, driverFieldsById]);
 
-  const updateFieldScore = (id: string, points: number) =>
-    setFieldScores(prev => ({ ...prev, [id]: { ...prev[id], field_id: id, points, notes: prev[id]?.notes || '' } }));
+  const updateFieldScore = (id: string, points: number, dropdownOptionId: string | null = null) =>
+    setFieldScores(prev => ({ ...prev, [id]: { ...prev[id], field_id: id, points, notes: prev[id]?.notes || '', dropdown_option_id: dropdownOptionId } }));
   const updateFieldNotes = (id: string, notes: string) =>
     setFieldScores(prev => ({ ...prev, [id]: { ...prev[id], field_id: id, points: prev[id]?.points || 0, notes } }));
 
@@ -552,7 +553,7 @@ export default function ScorePerformance() {
       const details = visibleSections.flatMap((s: any) => s.visibleFields)
         .map((field: any) => fieldScores[field.id])
         .filter(Boolean)
-        .map((fs: FieldScore) => ({ score_id: scoreId, field_id: fs.field_id, points: fs.points, notes: fs.notes || null }));
+        .map((fs: FieldScore) => ({ score_id: scoreId, field_id: fs.field_id, points: fs.points, notes: fs.notes || null, dropdown_option_id: fs.dropdown_option_id || null }));
       await must(sb.from('score_details').delete().eq('score_id', scoreId));
       if (details.length) await must(sb.from('score_details').insert(details));
 
@@ -887,24 +888,18 @@ export default function ScorePerformance() {
                             </div>
                           </div>
                           {f.field_type === 'dropdown' ? (() => {
-                            const resolvePoints = (o: any) => {
-                              const v = Number(o.value);
-                              if (v) return v;
-                              const lbl = parseFloat(String(o.label));
-                              return Number.isFinite(lbl) ? lbl : 0;
-                            };
                             const opts = (f.options || [])
                               .slice()
                               .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0));
                             const currentPoints = fieldScores[f.id]?.points;
-                            const selectedOpt = opts.find((o: any) => resolvePoints(o) === Number(currentPoints));
+                            const selectedOpt = resolveSelectedDropdownOption(opts, currentPoints, fieldScores[f.id]?.dropdown_option_id);
                             const hasUnmatchedSavedPoints = currentPoints !== undefined && currentPoints !== null && !selectedOpt;
                             return (
                               <Select
                                 value={selectedOpt?.id ?? undefined}
                                 onValueChange={(optId) => {
                                   const picked = opts.find((o: any) => o.id === optId);
-                                  if (picked) updateFieldScore(f.id, resolvePoints(picked));
+                                  if (picked) updateFieldScore(f.id, dropdownOptionPoints(picked), picked.id);
                                 }}
                                 disabled={isLocked}
                               >
@@ -912,7 +907,7 @@ export default function ScorePerformance() {
                                 <SelectContent>
                                   {opts.map((opt: any) => (
                                     <SelectItem key={opt.id} value={opt.id}>
-                                      {opt.label} ({resolvePoints(opt)})
+                                      {opt.label} ({dropdownOptionPoints(opt)})
                                     </SelectItem>
                                   ))}
                                 </SelectContent>

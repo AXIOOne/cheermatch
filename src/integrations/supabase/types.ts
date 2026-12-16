@@ -1243,6 +1243,7 @@ export type Database = {
       score_details: {
         Row: {
           created_at: string
+          dropdown_option_id: string | null
           field_id: string
           id: string
           notes: string | null
@@ -1252,6 +1253,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          dropdown_option_id?: string | null
           field_id: string
           id?: string
           notes?: string | null
@@ -1260,6 +1262,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          dropdown_option_id?: string | null
           field_id?: string
           id?: string
           notes?: string | null
@@ -1267,6 +1270,13 @@ export type Database = {
           score_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "score_details_dropdown_option_id_fkey"
+            columns: ["dropdown_option_id"]
+            isOneToOne: false
+            referencedRelation: "scoring_field_options"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "score_details_field_id_fkey"
             columns: ["field_id"]

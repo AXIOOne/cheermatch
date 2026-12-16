@@ -1,6 +1,7 @@
 # Roadmap
 
 ## All Star Elite dropdown values
+- [x] Recovered the exact original choices for 18 saved Running/Standing Tumbling details by storing the dropdown option ID; saved scores/details checksums stayed identical. Both scoring forms now persist exact choices for future saves; 203 tests passed and the signed-in Apex admin window showed both original 1.5 selections with no writes or runtime errors.
 - [x] Audited every B1/T1 dropdown on International Level 1 and International Level 2-7; corrected 24 numeric option values so labels equal awarded points.
 - [x] Applied guarded template-only migration 0022; current-event checksums stayed identical for all 37 scores and 125 score details. All 189 tests passed; signed-in Apex B1/T1 controls displayed corrected options with no runtime errors and no score saves.
 - [x] Judge/admin dropdowns now display an older unmatched saved value instead of a blank Choose prompt; verified both Apex T1 fields still show Saved score 2.50. Publish to put this display safeguard on the live site.

@@ -34,6 +34,7 @@ import ScoreFieldOverrideDialog from '@/components/admin/ScoreFieldOverrideDialo
 import VideoPlayer from '@/components/video/VideoPlayer';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { assignmentsForTeam, panelAssignmentTitle } from '@/lib/submission-panel-assignments';
+import { dropdownOptionPoints, resolveSelectedDropdownOption } from '@/lib/dropdown-options';
 
 interface JudgePanel {
   id: string;
@@ -42,7 +43,7 @@ interface JudgePanel {
   display_order: number;
 }
 
-interface FieldScore { field_id: string; points: number; notes: string; }
+interface FieldScore { field_id: string; points: number; notes: string; dropdown_option_id?: string | null; }
 
 interface SubmissionScoringDialogProps {
   open: boolean;
@@ -266,7 +267,7 @@ export default function SubmissionScoringDialog({
     if (panelScore?.details) {
       const loaded: Record<string, FieldScore> = {};
       panelScore.details.forEach((d: any) => {
-        loaded[d.field_id] = { field_id: d.field_id, points: Number(d.points), notes: d.notes || '' };
+        loaded[d.field_id] = { field_id: d.field_id, points: Number(d.points), notes: d.notes || '', dropdown_option_id: d.dropdown_option_id || null };
       });
       setFieldScores(loaded);
       const sel: Record<string, string> = {};
@@ -390,9 +391,9 @@ export default function SubmissionScoringDialog({
     });
   }, [skillSelections, driverFieldsById]);
 
-  const updateFieldScore = (fieldId: string, points: number) => {
+  const updateFieldScore = (fieldId: string, points: number, dropdownOptionId: string | null = null) => {
     setDirty(true);
-    setFieldScores(prev => ({ ...prev, [fieldId]: { ...prev[fieldId], field_id: fieldId, points, notes: prev[fieldId]?.notes || '' } }));
+    setFieldScores(prev => ({ ...prev, [fieldId]: { ...prev[fieldId], field_id: fieldId, points, notes: prev[fieldId]?.notes || '', dropdown_option_id: dropdownOptionId } }));
   };
   const updateFieldNotes = (fieldId: string, notes: string) => {
     setDirty(true);
@@ -450,6 +451,7 @@ export default function SubmissionScoringDialog({
         Object.values(fieldScores).map((fs) => ({
           score_id: scoreId, field_id: fs.field_id,
           points: fs.points, notes: fs.notes || null,
+          dropdown_option_id: fs.dropdown_option_id || null,
         }));
 
       const skillRowsFor = (scoreId: string) =>
@@ -1112,24 +1114,18 @@ export default function SubmissionScoringDialog({
                                   </div>
                                 </div>
                                 {f.field_type === 'dropdown' ? (() => {
-                                  const resolvePoints = (o: any) => {
-                                    const v = Number(o.value);
-                                    if (v) return v;
-                                    const lbl = parseFloat(String(o.label));
-                                    return Number.isFinite(lbl) ? lbl : 0;
-                                  };
                                   const opts = (f.options || [])
                                     .slice()
                                     .sort((a: any, b: any) => (a.display_order ?? 0) - (b.display_order ?? 0));
                                   const currentPoints = fieldScores[f.id]?.points;
-                                  const selectedOpt = opts.find((o: any) => resolvePoints(o) === Number(currentPoints));
+                                  const selectedOpt = resolveSelectedDropdownOption(opts, currentPoints, fieldScores[f.id]?.dropdown_option_id);
                                   const hasUnmatchedSavedPoints = currentPoints !== undefined && currentPoints !== null && !selectedOpt;
                                   return (
                                     <Select
                                       value={selectedOpt?.id ?? undefined}
                                       onValueChange={(optId) => {
                                         const picked = opts.find((o: any) => o.id === optId);
-                                        if (picked) updateFieldScore(f.id, resolvePoints(picked));
+                                        if (picked) updateFieldScore(f.id, dropdownOptionPoints(picked), picked.id);
                                       }}
                                       disabled={isCurrentPanelLocked}
                                     >
@@ -1137,7 +1133,7 @@ export default function SubmissionScoringDialog({
                                       <SelectContent>
                                         {opts.map((opt: any) => (
                                           <SelectItem key={opt.id} value={opt.id}>
-                                            {opt.label} ({resolvePoints(opt)})
+                                            {opt.label} ({dropdownOptionPoints(opt)})
                                           </SelectItem>
                                         ))}
                                       </SelectContent>
