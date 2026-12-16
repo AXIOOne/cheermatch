@@ -38,9 +38,14 @@ describe('dropdown option points and saved selections', () => {
     expect(dropdownOptionPoints({ label, value })).toBe(Number(label));
   });
 
-  it('keeps zero-valued numeric Stunts choices awarding their displayed points', () => {
-    expect(dropdownOptionPoints({ label: '8.5', value: 0 })).toBe(8.5);
-    expect(findDropdownOptionByPoints([{ id: 'stunt', label: '8.5', value: 0 }], 8.5)?.id).toBe('stunt');
+  it('awards every Non-Tumbling Stunts choice its displayed points', () => {
+    const labels = ['0', '8.5', '9.0', '9.5', '10.0', '10.5', '11.0'];
+    const options = labels.map((label) => ({ id: `stunt-${label}`, label, value: 0 }));
+
+    expect(options.map(dropdownOptionPoints)).toEqual([0, 8.5, 9, 9.5, 10, 10.5, 11]);
+    for (const option of options) {
+      expect(findDropdownOptionByPoints(options, Number(option.label))?.id).toBe(option.id);
+    }
   });
 
   it('keeps descriptive choices on their configured values', () => {

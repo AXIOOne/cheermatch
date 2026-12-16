@@ -1,5 +1,8 @@
 # Roadmap
 
+## All Star Non-Tumbling stunt difficulty values
+- [x] Align the seven Stunts difficulty choices (0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0) with the other International templates; verify saved scores remain unchanged.
+
 ## All Star Elite dropdown values
 - [x] Recovered the exact original Running/Standing Tumbling choices by storing the dropdown option ID; recovery left score points, totals and statuses unchanged. Both scoring forms persist exact choices for future saves; 203 tests passed and the signed-in Apex admin window showed both original 1.5 selections with no test writes or runtime errors. Josh's admin account later re-saved Apex with both corrected choices at 1.5.
 - [x] Audited every B1/T1 dropdown on International Level 1 and International Level 2-7; corrected 24 numeric option values so labels equal awarded points.
