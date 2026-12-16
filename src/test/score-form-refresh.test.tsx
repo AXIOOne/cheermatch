@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useScoreFormInitialization } from '@/hooks/useScoreFormInitialization';
 
@@ -39,5 +40,27 @@ describe('scoring form refresh protection', () => {
     ui.rerender(<Form scope={null} saved="8" />);
     ui.rerender(<Form scope="team/panel" saved="6" />);
     expect(screen.getByLabelText('score draft')).toHaveValue('6');
+  });
+  it('reopening after a save waits for the stored score instead of the cached copy', async () => {
+    // The dialog's query is switched off while closed, so a save's refresh
+    // can leave the pre-save copy in the cache.
+    let stored = 'comments before the edit';
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    function Dialog({ open }: { open: boolean }) {
+      const { data, isFetching } = useQuery({
+        queryKey: ['submission-all-scores', 'sub'], enabled: open,
+        queryFn: async () => { await new Promise(r => setTimeout(r, 20)); return stored; },
+      });
+      const [value, setValue] = useState('');
+      const hydrated = useScoreFormInitialization(open ? 'team/panel' : null, data !== undefined && !isFetching, () => setValue(data!));
+      return hydrated ? <input aria-label="comments" value={value} onChange={e => setValue(e.target.value)} /> : <p>loading</p>;
+    }
+    const tree = (open: boolean) => <QueryClientProvider client={client}><Dialog open={open} /></QueryClientProvider>;
+    const ui = render(tree(true));
+    await waitFor(() => expect(screen.getByLabelText('comments')).toHaveValue('comments before the edit'));
+    stored = 'comments after the edit';
+    ui.rerender(tree(false));
+    ui.rerender(tree(true));
+    await waitFor(() => expect(screen.getByLabelText('comments')).toHaveValue('comments after the edit'));
   });
 });

@@ -142,7 +142,7 @@ export default function SubmissionScoringDialog({
     enabled: !!submission && open,
   });
 
-  const { data: allScores } = useQuery({
+  const { data: allScores, isFetching: scoresFetching } = useQuery({
     queryKey: ['submission-all-scores', submissionId],
     queryFn: async () => {
       const { data, error } = await sb.from('scores').select(`
@@ -256,7 +256,9 @@ export default function SubmissionScoringDialog({
 
   const scoringScope = open ? JSON.stringify([submissionId, selectedPanelId, template?.id,
     visibleSections.flatMap((s: any) => s.visibleFields.map((f: any) => f.id))]) : null;
-  useScoreFormInitialization(scoringScope, !!template?.sections && allScores !== undefined, () => {
+  // Wait for the saved scores to be re-read: reopening right after a save must
+  // not fill the form from the copy cached before that save.
+  const formHydrated = useScoreFormInitialization(scoringScope, !!template?.sections && allScores !== undefined && !scoresFetching, () => {
     if (!template?.sections) return;
     const panelScore = allScores?.find((s: any) => resolveScorePanelId(s) === selectedPanelId);
     const allVisibleFields = visibleSections.flatMap((s: any) => s.visibleFields);
@@ -909,7 +911,7 @@ export default function SubmissionScoringDialog({
           </div>
         </DialogHeader>
 
-        {submissionLoading ? (
+        {submissionLoading || (!!template?.sections && !formHydrated) ? (
           <div className="flex-1 flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
         ) : (
           <div className="flex-1 overflow-y-auto">

@@ -185,7 +185,7 @@ export default function ScorePerformance() {
     enabled: !!submission,
   });
 
-  const { data: existingScore, isSuccess: scoreReady } = useQuery({
+  const { data: existingScore, isSuccess: scoreReady, isFetching: scoreFetching } = useQuery({
     queryKey: ['existing-score', submissionId, user?.id, assignedPanelId],
     queryFn: async () => {
       let q = sb.from('scores').select(`*, details:score_details(*), deduction_items:score_deductions(*), skill_selections:score_skill_selections(*)`)
@@ -317,7 +317,7 @@ export default function ScorePerformance() {
   const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const online = useOnlineStatus();
 
-  useScoreFormInitialization(scoringScope, formReady, () => {
+  const formHydrated = useScoreFormInitialization(scoringScope, formReady && !scoreFetching, () => {
     if (!template) return;
     hydrateFromServer();
     const backup = backupKey ? readScoreBackup(backupKey) : null;
@@ -641,7 +641,7 @@ export default function ScorePerformance() {
     },
   });
 
-  const isLoading = submissionLoading || templateLoading || !formReady;
+  const isLoading = submissionLoading || templateLoading || !formReady || !formHydrated;
   const isLocked = existingScore?.status === 'locked' || existingScore?.status === 'submitted' || !eventOpenForScoring || (existingScore?.status !== 'submitted' && !!scoredByOther);
 
   useEffect(() => {
