@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canSendAll, scoresheetReviewed, shouldSendUnsent, providerDeliveryStatus, sendUnsentSequentially } from '../../supabase/functions/_shared/scoresheet-delivery';
+import { canSendAll, canRetryInterruptedSend, INTERRUPTED_SEND_MS, scoresheetReviewed, shouldSendUnsent, providerDeliveryStatus, sendUnsentSequentially } from '../../supabase/functions/_shared/scoresheet-delivery';
 
 describe('reviewed-only scoresheet sending', () => {
   const reviewed = { panel_id: 'J1', status: 'submitted', reviewed_at: '2026-11-12T06:12:00Z' };
@@ -54,5 +54,25 @@ describe('email outcomes and retry selection', () => {
     expect(visited).toEqual(['one', 'two', 'three']);
     expect(progress).toEqual([1, 2, 3]);
     expect(result).toEqual({ sent: 2, failed: 1 });
+  });
+});
+
+describe('resending an interrupted scoresheet email', () => {
+  const now = Date.parse('2026-12-17T15:00:00Z');
+  const ago = (ms: number) => new Date(now - ms).toISOString();
+  it('allows a resend when the outcome was never confirmed', () => {
+    expect(canRetryInterruptedSend({ status: 'unknown', email_id: null, updated_at: ago(1000) }, now)).toBe(true);
+  });
+  it('keeps a send that may still be running locked, then releases it after five minutes', () => {
+    expect(canRetryInterruptedSend({ status: 'sending', email_id: null, updated_at: ago(INTERRUPTED_SEND_MS - 1000) }, now)).toBe(false);
+    expect(canRetryInterruptedSend({ status: 'sending', email_id: null, updated_at: ago(INTERRUPTED_SEND_MS + 1000) }, now)).toBe(true);
+    expect(canRetryInterruptedSend({ status: 'sending', email_id: null }, now)).toBe(false);
+  });
+  it('never applies to emails the service accepted or to teams not yet sent', () => {
+    expect(canRetryInterruptedSend(undefined, now)).toBe(false);
+    for (const status of ['sent', 'delivered', 'delayed', 'failed', 'bounced', 'complained'] as const) {
+      expect(canRetryInterruptedSend({ status, email_id: 'e1', updated_at: ago(INTERRUPTED_SEND_MS * 2) }, now)).toBe(false);
+    }
+    expect(canRetryInterruptedSend({ status: 'unknown', email_id: 'e1', updated_at: ago(1000) }, now)).toBe(false);
   });
 });

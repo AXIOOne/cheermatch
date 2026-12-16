@@ -105,3 +105,8 @@
 
 ## All Star tumbling point correction (Dec 16)
 - [x] 8 submitted T1 scores (3rd Degree, Apex, Bad Legends, Frenzy, Gossip, Int3grity, STEEL, Xcellence) stored tumbling points 1.0 above the selected choice; 16 entries lowered by 1.0 and panel totals recalculated (previous totals: 105.71, 100.95, 97.14, 107.62, 106.67, 103.33, 106.67, 108.10). No mismatches or over-maximum dropdown points remain.
+
+## Scoresheet send readiness check (Dec 16)
+- [x] Rehearsed all 677 December scoresheet emails without sending: 650 built with no errors (largest PDF 38 KB), 27 have no submitted scores yet; coach addresses, sender domain and email limits checked.
+- [x] Interrupted sends (SENDING for 5+ minutes or UNCONFIRMED) can be resent from the row's Send button with a duplicate warning; bulk sends still skip them.
+- [ ] Owner actions before sending: set AccuScore cutoffs on the six December events; assign judges for UCA Medium Varsity (Charlotte) and Super Varsity Non Tumbling Game Day (Marble Falls); finish scoring and reviews; publish.

@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { Resend } from 'https://esm.sh/resend@4.0.0'
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 import { assertScoresheetsReviewed } from '../_shared/scoresheet-readiness.ts'
-import { shouldSendUnsent } from '../_shared/scoresheet-delivery.ts'
+import { shouldSendUnsent, canRetryInterruptedSend } from '../_shared/scoresheet-delivery.ts'
 import { ensureScoresheetReviewLink, formatAccuscoreCutoff, SCORESHEET_PORTAL_URL } from '../_shared/scoresheet-email-links.ts'
 import { scoresheetSampleRecipient } from '../_shared/scoresheet-sample.ts'
 import { buildScoresheet, type RawField, type ScoreType } from '../_shared/build-scoresheet.ts'
@@ -87,7 +87,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
         return new Response(JSON.stringify({ success: true, skipped: true }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
     }
-    if (previous?.status === 'sending' || previous?.status === 'unknown') throw new Error('A send is already in progress or awaiting confirmation. Refresh email status before retrying.');
+    // Only an explicit single resend may take over a send that was interrupted before it got a receipt.
+    const retryingInterrupted = body.retryInterrupted === true && !body.onlyUnsent && canRetryInterruptedSend(previous);
+    if ((previous?.status === 'sending' || previous?.status === 'unknown') && !retryingInterrupted) throw new Error('A send is already in progress or its outcome is unconfirmed. If this does not clear within five minutes, use Send on the scoring control panel to resend it.');
     attemptId = crypto.randomUUID();
     const claim = { submission_id: submissionId, attempt_id: attemptId, status: 'sending', email_id: null, error: null, checked_at: null, updated_at: new Date().toISOString() };
     const claimQuery = previous

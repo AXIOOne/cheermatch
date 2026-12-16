@@ -34,7 +34,7 @@ import { downloadSubmissionScoresheet, generateSubmissionScoresheetBytes } from 
 import { downloadPdf } from '@/lib/scoresheet-pdf';
 import { panelsForTemplate, pickDivisionTemplateId } from '@/lib/scoring';
 import { FunctionsHttpError } from '@supabase/supabase-js';
-import { canSendAll, scoresheetReviewed, shouldSendUnsent, sendUnsentSequentially, type Delivery } from '../../../supabase/functions/_shared/scoresheet-delivery';
+import { canSendAll, canRetryInterruptedSend, scoresheetReviewed, shouldSendUnsent, sendUnsentSequentially, type Delivery } from '../../../supabase/functions/_shared/scoresheet-delivery';
 
 
 interface JudgePanel {
@@ -82,7 +82,7 @@ export default function EventScoring() {
   const [scoringSubmissionId, setScoringSubmissionId] = useState<string | null>(null);
   const [scoringPanelId, setScoringPanelId] = useState<string | null>(null);
   const [linkFor, setLinkFor] = useState<{ id: string; teamName: string } | null>(null);
-  const [confirmSendFor, setConfirmSendFor] = useState<{ id: string; teamName: string } | null>(null);
+  const [confirmSendFor, setConfirmSendFor] = useState<{ id: string; teamName: string; retry: boolean } | null>(null);
   const [previewFor, setPreviewFor] = useState<{ id: string; teamName: string } | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
@@ -250,9 +250,9 @@ export default function EventScoring() {
     return { sortedSubmissions: sorted, subNumberById: numbers };
   }, [submissions]);
 
-  const sendScoresheet = async (submissionId: string, onlyUnsent = false) => {
+  const sendScoresheet = async (submissionId: string, onlyUnsent = false, retryInterrupted = false) => {
     const { data, error } = await supabase.functions.invoke('send-scoresheet-email', {
-      body: { submissionId, appUrl: window.location.origin, ...(onlyUnsent ? { onlyUnsent: true, bulkEventId: eventId } : {}) },
+      body: { submissionId, appUrl: window.location.origin, ...(onlyUnsent ? { onlyUnsent: true, bulkEventId: eventId } : {}), ...(retryInterrupted ? { retryInterrupted: true } : {}) },
     });
     if (error) {
       let message = error.message;
@@ -267,8 +267,8 @@ export default function EventScoring() {
   };
 
   const sendScoreSheetMutation = useMutation({
-    mutationFn: async (submissionId: string) => {
-      return sendScoresheet(submissionId);
+    mutationFn: async ({ id, retry }: { id: string; retry: boolean }) => {
+      return sendScoresheet(id, false, retry);
     },
     onSuccess: () => {
       toast({ title: 'Scoresheet accepted for sending' });
@@ -291,10 +291,10 @@ export default function EventScoring() {
 
   const handleConfirmSend = () => {
     if (!confirmSendFor) return;
-    const id = confirmSendFor.id;
+    const { id, retry } = confirmSendFor;
     setSendingScoreFor(id);
     setConfirmSendFor(null);
-    sendScoreSheetMutation.mutate(id);
+    sendScoreSheetMutation.mutate({ id, retry });
   };
 
   const handleDownloadPdf = async (submissionId: string) => {
@@ -792,9 +792,9 @@ export default function EventScoring() {
                             variant="default"
                             size="sm"
                             className="h-7 px-2.5 text-xs bg-success text-success-foreground hover:bg-success/90"
-                            disabled={!!sendingScoreFor || bulkSending || !overallStatus.allReviewed || overallStatus.needsReview || ['sending', 'unknown'].includes(deliveries?.get(submission.id)?.status || '')}
+                            disabled={!!sendingScoreFor || bulkSending || !overallStatus.allReviewed || overallStatus.needsReview || (['sending', 'unknown'].includes(deliveries?.get(submission.id)?.status || '') && !canRetryInterruptedSend(deliveries?.get(submission.id)))}
                             onClick={() =>
-                              setConfirmSendFor({ id: submission.id, teamName: submission.team?.name || submission.team?.gym_name || 'this team' })
+                              setConfirmSendFor({ id: submission.id, teamName: submission.team?.name || submission.team?.gym_name || 'this team', retry: canRetryInterruptedSend(deliveries?.get(submission.id)) })
                             }
                           >
                             {sendingScoreFor === submission.id ? (
@@ -927,6 +927,7 @@ export default function EventScoring() {
             <AlertDialogDescription>
               This will immediately email the finalized score sheet to the coach for{' '}
               <strong>{confirmSendFor?.teamName}</strong>. This action cannot be undone.
+              {confirmSendFor?.retry && ' The earlier send was interrupted before the email service confirmed it, so the coach may already have this email and could receive it twice.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
