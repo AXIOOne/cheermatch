@@ -1,5 +1,8 @@
 # Roadmap
 
+## Portal spinning across multiple accounts (Dec 16)
+- [ ] Restore Lovable Cloud connectivity and verify signed-in portal access. Restart requested, but the three-minute connectivity check failed and subsequent lifecycle checks still report starting/applying changes; current database metrics are unavailable. Blocked on infrastructure recovery, not an app-code change.
+
 ## All Star Non-Tumbling stunt difficulty values
 - [x] Align the seven Stunts difficulty choices (0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0) with the other International templates; verify saved scores remain unchanged.
 
