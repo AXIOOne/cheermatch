@@ -1,5 +1,8 @@
 # Roadmap
 
+## UCA December Dropbox export stuck at 374 of 377
+- [x] Three videos failed with Dropbox download_failed although each file downloads in full from the video host; resending them succeeded (377 of 377). Export now resends such failures automatically, up to three attempts; the automatic resend is covered by a rule test only, not a live transfer.
+
 ## Scoresheet preview fails on invisible characters
 - [x] All PDF builders (scoresheet download/preview, emailed scoresheet, standings, averages) clean undrawable characters before drawing; 17 UCA December comments had hidden control characters removed with visible text unchanged.
 

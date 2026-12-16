@@ -10,6 +10,7 @@ import { Loader2, Sparkles } from 'lucide-react';
 import { DropboxDiagnoseDialog } from './DropboxDiagnoseDialog';
 import { dropboxCall, useDropboxStatus } from './DropboxSetting';
 import { dropboxFileName, dropboxFolder } from '../../../supabase/functions/_shared/dropbox-naming';
+import { shouldRetryTransfer } from '../../../supabase/functions/_shared/dropbox-export-save';
 
 type Sub = { id: string; team: { name: string | null; gym_name: string | null; division: { name: string } | null } | null };
 
@@ -52,27 +53,35 @@ export function DropboxExportDialog({ open, onOpenChange, eventId, eventName, su
     // Keeps video links fresh (they expire if jobs sit queued) and avoids overloading Dropbox.
     const BATCH = 10;
     for (let i = 0; i < todo.length && runId.current === myRun; i += BATCH) {
-      const pending: string[] = [];
-      await Promise.all(todo.slice(i, i + BATCH).map(async (s) => {
-        try {
-          const r = await dropboxCall({ action: 'start', submission_id: s.id });
-          if (r?.status === 'transferring') pending.push(s.id);
-        } catch { /* recorded on the row */ }
-      }));
-      qc.invalidateQueries({ queryKey: ['dropbox-exports', eventId] });
-      let left = pending;
-      while (left.length && runId.current === myRun) {
-        await sleep(4000);
-        const next: string[] = [];
-        await Promise.all(left.map(async (id) => {
+      let batch = todo.slice(i, i + BATCH).map((s) => s.id);
+      // A transfer Dropbox could not fetch is sent again, up to MAX_TRANSFER_ATTEMPTS times.
+      for (let attempt = 1; batch.length && runId.current === myRun; attempt++) {
+        const pending: string[] = [];
+        const retry: string[] = [];
+        await Promise.all(batch.map(async (id) => {
           try {
-            const r = await dropboxCall({ action: 'check', submission_id: id });
-            qc.invalidateQueries({ queryKey: ['dropbox-exports', eventId] });
-            if (r?.status === 'transferring') next.push(id);
-          } catch (e) { setCheckError((e as Error).message); next.push(id); }
+            const r = await dropboxCall({ action: 'start', submission_id: id });
+            if (r?.status === 'transferring') pending.push(id);
+          } catch { /* recorded on the row */ }
         }));
-        left = next;
         qc.invalidateQueries({ queryKey: ['dropbox-exports', eventId] });
+        let left = pending;
+        while (left.length && runId.current === myRun) {
+          await sleep(4000);
+          const next: string[] = [];
+          await Promise.all(left.map(async (id) => {
+            try {
+              const r = await dropboxCall({ action: 'check', submission_id: id });
+              qc.invalidateQueries({ queryKey: ['dropbox-exports', eventId] });
+              if (r?.status === 'transferring') next.push(id);
+              else if (r?.status === 'failed' && shouldRetryTransfer(r.error, attempt)) retry.push(id);
+            } catch (e) { setCheckError((e as Error).message); next.push(id); }
+          }));
+          left = next;
+          qc.invalidateQueries({ queryKey: ['dropbox-exports', eventId] });
+        }
+        batch = retry;
+        if (batch.length) await sleep(5000);
       }
     }
     if (runId.current === myRun) setRunning(false);
