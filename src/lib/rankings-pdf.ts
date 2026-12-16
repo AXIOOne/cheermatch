@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
 import type { RankingSection, RankingsData } from './build-rankings';
 import { displayTeamName } from './build-rankings';
+import { pdfSafeData } from '../../supabase/functions/_shared/pdf-text';
 
 const PAGE_W = 612;
 const PAGE_H = 792;
@@ -79,6 +80,8 @@ export async function buildRankingsPdf(
   data: RankingsData,
   options: RankingsPdfOptions
 ): Promise<Uint8Array> {
+  data = pdfSafeData(data);
+  options = pdfSafeData(options);
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.TimesRoman);
   const bold = await pdf.embedFont(StandardFonts.TimesRomanBold);

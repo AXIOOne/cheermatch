@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
+import { pdfSafeData } from '../../supabase/functions/_shared/pdf-text';
 import {
   averagesTeamName,
   formatAverageCell,
@@ -53,6 +54,7 @@ function center(page: PDFPage, text: string, cx: number, y: number, font: PDFFon
 }
 
 export async function buildAveragesPdf(data: AveragesData): Promise<Uint8Array> {
+  data = pdfSafeData(data);
   const pdf = await PDFDocument.create();
   const regular = await pdf.embedFont(StandardFonts.TimesRoman);
   const bold = await pdf.embedFont(StandardFonts.TimesRomanBold);

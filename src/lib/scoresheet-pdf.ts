@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'pdf-lib';
 import type { ScoresheetData } from './build-scoresheet';
+import { pdfSafeData } from '../../supabase/functions/_shared/pdf-text';
 
 // Letter portrait
 const PAGE_W = 612;
@@ -176,6 +177,8 @@ function drawTextRight(page: PDFPage, text: string, xRight: number, y: number,
 const fmt = (n: number, dp = 2) => n.toFixed(dp);
 
 export async function buildScoresheetPdf(data: ScoresheetData): Promise<Uint8Array> {
+  // Judges' text can hold characters the PDF fonts cannot draw; clean it first.
+  data = pdfSafeData(data);
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.TimesRoman);
   const bold = await doc.embedFont(StandardFonts.TimesRomanBold);

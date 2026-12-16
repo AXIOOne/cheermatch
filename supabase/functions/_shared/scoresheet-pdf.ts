@@ -1,6 +1,7 @@
 // Deno copy of src/lib/scoresheet-pdf.ts (renderer only). Keep in sync.
 import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from 'npm:pdf-lib@1.17.1';
 import type { ScoresheetData } from './build-scoresheet.ts';
+import { pdfSafeData } from './pdf-text.ts';
 
 const PAGE_W = 612;
 const PAGE_H = 792;
@@ -149,6 +150,8 @@ function drawTextRight(page: PDFPage, text: string, xRight: number, y: number,
 const fmt = (n: number, dp = 2) => n.toFixed(dp);
 
 export async function buildScoresheetPdf(data: ScoresheetData): Promise<Uint8Array> {
+  // Judges' text can hold characters the PDF fonts cannot draw; clean it first.
+  data = pdfSafeData(data);
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.TimesRoman);
   const bold = await doc.embedFont(StandardFonts.TimesRomanBold);

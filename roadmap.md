@@ -1,5 +1,8 @@
 # Roadmap
 
+## Scoresheet preview fails on invisible characters
+- [x] All PDF builders (scoresheet download/preview, emailed scoresheet, standings, averages) clean undrawable characters before drawing; 17 UCA December comments had hidden control characters removed with visible text unchanged.
+
 ## Current division scoresheet templates
 - [x] Downloads, email attachments, standings and averages use the current division template with corresponding saved entries; current field IDs take precedence over historical copies, and old-only criteria never add maximums.
 - [x] 214 tests pass. Signed-in downloads verified Gremlins/Jr. Midgets at 42.50 and Shade at 92.00; Gremlins Jumps is 2.00 + 1.30 and standings match 88.69%. All 14 PDF pages visually checked with no clipping/overlap. Browser/email renderers produced identical submitted-fixture text; email sender deployed, but no real email was sent. Preview can still include drafts; downloads and emails use submitted scores only. Full review-resolver consolidation remains outside this request.
