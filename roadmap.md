@@ -1,7 +1,7 @@
 # Roadmap
 
 ## All Star Elite dropdown values
-- [x] Recovered the exact original choices for 18 saved Running/Standing Tumbling details by storing the dropdown option ID; saved scores/details checksums stayed identical. Both scoring forms now persist exact choices for future saves; 203 tests passed and the signed-in Apex admin window showed both original 1.5 selections with no writes or runtime errors.
+- [x] Recovered the exact original Running/Standing Tumbling choices by storing the dropdown option ID; recovery left score points, totals and statuses unchanged. Both scoring forms persist exact choices for future saves; 203 tests passed and the signed-in Apex admin window showed both original 1.5 selections with no test writes or runtime errors. Josh's admin account later re-saved Apex with both corrected choices at 1.5.
 - [x] Audited every B1/T1 dropdown on International Level 1 and International Level 2-7; corrected 24 numeric option values so labels equal awarded points.
 - [x] Applied guarded template-only migration 0022; current-event checksums stayed identical for all 37 scores and 125 score details. All 189 tests passed; signed-in Apex B1/T1 controls displayed corrected options with no runtime errors and no score saves.
 - [x] Judge/admin dropdowns now display an older unmatched saved value instead of a blank Choose prompt; verified both Apex T1 fields still show Saved score 2.50. Publish to put this display safeguard on the live site.
@@ -9,7 +9,7 @@
 ## Scoring-interruption safeguards
 - [x] Judge scoring: device backup of unsaved entries with restore after reload, automatic retry on connection failures with a persistent Not saved banner, submission confirmed by read-back, offline indicator and leave warnings. 185 tests pass; simulated-outage browser run verified restore, retry, failure banner, confirmed save and leave prompt with all writes stubbed (no real score saved).
 - [x] Admin scoring window: persistent Not saved banner with Try again, offline indicator and close-tab warning (no device backup or auto-retry there). Not exercised in the running app.
-- [ ] Publish so judges on the live site get the safeguards and older saved dropdown values remain visibly labeled; a real judge save on the live database has not been exercised.
+- [x] Published commit 4f312a2 at 2026-12-16 05:23 UTC so the live admin and judge screens recover exact saved choices and retain the interruption safeguards; a real judge save on the live database has not been exercised.
 
 ## Portal access denied for all accounts
 - [x] Restore hosted backend connectivity, then verify admin and judge roles load without Access Denied.
