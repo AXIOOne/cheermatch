@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useState, useMemo } from 'react';
 import Papa from 'papaparse';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -93,9 +94,8 @@ export function BulkImportTeamsDialog({ open, onOpenChange, eventId }: Props) {
   const { data: existingCoaches } = useQuery({
     queryKey: ['coach-emails-for-import'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('profiles').select('email');
-      if (error) throw error;
-      return (data ?? []) as { email: string | null }[];
+      return fetchAllRows<{ email: string | null }>((from, to) => supabase
+        .from('profiles').select('email').order('user_id').range(from, to));
     },
     enabled: open,
   });

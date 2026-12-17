@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -29,11 +30,12 @@ export function useCoaches() {
   return useQuery({
     queryKey: ['coach-options'],
     queryFn: async () => {
-      const { data: roles, error: rolesError } = await sb
+      const roles = await fetchAllRows<any>((from, to) => sb
         .from('user_roles')
         .select('user_id')
-        .eq('role', 'gym_coach');
-      if (rolesError) throw rolesError;
+        .eq('role', 'gym_coach')
+        .order('id')
+        .range(from, to));
       const ids = Array.from(new Set<string>((roles || []).map((r: any) => String(r.user_id))));
       if (ids.length === 0) return [] as CoachOption[];
 

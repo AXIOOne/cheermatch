@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -27,9 +28,9 @@ export default function Organizations() {
   const { data: counts } = useQuery({
     queryKey: ['organization-counts'],
     queryFn: async () => {
-      const [{ data: profiles }, { data: teams }] = await Promise.all([
-        sb.from('profiles').select('organization_id'),
-        sb.from('teams').select('organization_id'),
+      const [profiles, teams] = await Promise.all([
+        fetchAllRows<any>((from, to) => sb.from('profiles').select('organization_id').not('organization_id', 'is', null).order('user_id').range(from, to)),
+        fetchAllRows<any>((from, to) => sb.from('teams').select('organization_id').not('organization_id', 'is', null).order('id').range(from, to)),
       ]);
       const users: Record<string, number> = {};
       const teamCounts: Record<string, number> = {};

@@ -11,6 +11,7 @@ import { Play, CheckCircle, Clock, Video, Loader2 } from 'lucide-react';
 import { pickDivisionTemplateId } from '@/lib/scoring';
 import { sortScoringQueueItems } from '@/lib/scoring-queue-order';
 import { fetchJudgePanelScoreStatuses } from '@/lib/judge-panel-score-status';
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 
 const sb = supabase as any;
 const OPEN_STATUSES = new Set(['open_for_capture', 'open_for_scoring']);
@@ -106,7 +107,10 @@ export default function ScoringQueue() {
     queryFn: async () => {
       if (assignedEventIds.length === 0) return [];
 
-      let query = supabase
+      // A judge assigned across several large events can have more teams than
+      // one response returns, so the list is read to its last page.
+      const data = await fetchAllRows<any>((from, to) => {
+       let query = supabase
         .from('video_submissions')
         .select(`
           *,
@@ -121,14 +125,14 @@ export default function ScoringQueue() {
         .in('status', ['approved', 'assigned', 'complete'])
         .is('archived_at', null)
         .not('team_id', 'is', null)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: true })
+        .order('id');
 
-      if (selectedEvent && selectedEvent !== 'all') {
+       if (selectedEvent && selectedEvent !== 'all') {
         query = query.eq('event_id', selectedEvent);
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
+       }
+       return query.range(from, to);
+      });
 
       return (data || []).filter((sub: any) =>
         sub.team !== null && getSubmissionAssignments(sub).length > 0

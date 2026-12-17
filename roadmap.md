@@ -113,3 +113,7 @@
 - [x] Rehearsed all 677 December scoresheet emails without sending: 650 built with no errors (largest PDF 38 KB), 27 have no submitted scores yet; coach addresses, sender domain and email limits checked.
 - [x] Interrupted sends (SENDING for 5+ minutes or UNCONFIRMED) can be resent from the row's Send button with a duplicate warning; bulk sends still skip them.
 - [ ] Owner actions before sending: set AccuScore cutoffs on the six December events; assign judges for UCA Medium Varsity (Charlotte) and Super Varsity Non Tumbling Game Day (Marble Falls); finish scoring and reviews; publish.
+
+## Judge queue and standings completeness (Dec 17)
+- [x] Audited all 2,833 judge queue entries in the six open events against saved scores: every submitted score shows as scored once the page is refreshed. Standings, division reports, event reports, the submissions list and user lists now read every row (UCA has 1,454 scores; one response holds 1,000).
+- [ ] Owner decision: NCA Jenks High School J1 was submitted by Jarett Waters, but J1 for that division is now assigned to Austin Schuetzle-Ellis, whose queue shows it as pending.

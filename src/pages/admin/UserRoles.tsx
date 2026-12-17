@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -88,19 +89,19 @@ export default function UserRoles() {
     queryKey: ['users-with-roles'],
     queryFn: async () => {
       // Get all profiles
-      const { data: profiles, error: profilesError } = await (supabase as any)
+      const profiles = await fetchAllRows<any>((from, to) => (supabase as any)
         .from('profiles')
         .select('user_id, email, full_name, avatar_url, organization_id, organizations(name)')
-        .order('email');
-
-      if (profilesError) throw profilesError;
+        .order('email')
+        .order('user_id')
+        .range(from, to));
 
       // Get all roles
-      const { data: roles, error: rolesError } = await supabase
+      const roles = await fetchAllRows<any>((from, to) => supabase
         .from('user_roles')
-        .select('user_id, role');
-
-      if (rolesError) throw rolesError;
+        .select('user_id, role')
+        .order('id')
+        .range(from, to));
 
       // Combine profiles with roles
       const usersWithRoles: UserWithRoles[] = (profiles || []).map((profile: any) => ({

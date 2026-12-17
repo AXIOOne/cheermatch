@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ArrowLeft, Loader2, BarChart3, TrendingUp, Users, Target } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
@@ -26,7 +27,7 @@ export default function EventReports() {
   const { data: scores, isLoading: scoresLoading } = useQuery({
     queryKey: ['event-scores-report', eventId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      return fetchAllRows((from, to) => supabase
         .from('scores')
         .select(`
           id,
@@ -45,10 +46,9 @@ export default function EventReports() {
         `)
         .eq('submission.event_id', eventId)
         .is('submission.archived_at', null)
-        .eq('status', 'submitted');
-      
-      if (error) throw error;
-      return data;
+        .eq('status', 'submitted')
+        .order('id')
+        .range(from, to));
     },
   });
 

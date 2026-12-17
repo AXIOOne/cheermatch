@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { buildScoresheet, type RawField, type ScoreType } from '@/lib/build-scoresheet';
 import { currentTemplateId, currentTemplateDetails, currentTemplateDeductions } from '../../supabase/functions/_shared/current-template-scores';
+import { fetchAllRows, fetchAllRowsForIds } from '@/lib/fetch-all-rows';
 import { formatTeamLabel, disambiguateLabels } from '@/lib/utils';
 
 const sb = supabase as any;
@@ -88,7 +89,10 @@ export async function fetchEventScoringData(eventId: string): Promise<EventScori
     .maybeSingle();
   const eventDiscipline: string | null = eventRow?.discipline ?? null;
 
-  const { data: submissions, error: subErr } = await sb
+  // Large events exceed one response (UCA has 1,400+ submitted scores), so
+  // every list here is read to its last page; a partial read would drop teams'
+  // panel scores from the standings without any error.
+  const submissions = await fetchAllRows<any>((from, to) => sb
     .from('video_submissions')
     .select(`
       id,
@@ -97,13 +101,14 @@ export async function fetchEventScoringData(eventId: string): Promise<EventScori
         level:levels(id, name))
     `)
     .eq('event_id', eventId)
-    .is('archived_at', null);
-  if (subErr) throw subErr;
+    .is('archived_at', null)
+    .order('id')
+    .range(from, to));
   if (!submissions?.length) return empty;
 
   const submissionIds = submissions.map((s: any) => s.id);
 
-  const { data: scores, error: scoresErr } = await sb
+  const scores = await fetchAllRowsForIds<any>(submissionIds, (group, from, to) => sb
     .from('scores')
     .select(`
       id, submission_id, deductions, status, template_id,
@@ -111,9 +116,10 @@ export async function fetchEventScoringData(eventId: string): Promise<EventScori
       details:score_details(points, field:scoring_fields(id, name, score_type, section:scoring_sections(name))),
       deduction_items:score_deductions(deduction_type_id, count, warnings, deduction_type:deduction_types(name))
     `)
-    .in('submission_id', submissionIds)
-    .eq('status', 'submitted');
-  if (scoresErr) throw scoresErr;
+    .in('submission_id', group)
+    .eq('status', 'submitted')
+    .order('id')
+    .range(from, to));
 
   const scoresBySubmission = new Map<string, any[]>();
   (scores || []).forEach((s: any) => {
@@ -126,10 +132,13 @@ export async function fetchEventScoringData(eventId: string): Promise<EventScori
   const scoreIds = (scores || []).map((s: any) => s.id);
   const overrideLookup: Record<string, Record<string, number>> = {};
   if (scoreIds.length) {
-    const { data: ovs } = await sb
+    const ovs = await fetchAllRowsForIds<any>(scoreIds, (group, from, to) => sb
       .from('score_field_overrides')
       .select('score_id, field_id, new_points')
-      .in('score_id', scoreIds);
+      .in('score_id', group)
+      .order('created_at')
+      .order('id')
+      .range(from, to));
     (ovs || []).forEach((o: any) => {
       if (!overrideLookup[o.score_id]) overrideLookup[o.score_id] = {};
       overrideLookup[o.score_id][o.field_id] = Number(o.new_points || 0);

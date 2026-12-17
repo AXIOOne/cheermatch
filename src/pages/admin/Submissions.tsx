@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -119,7 +120,7 @@ export default function Submissions() {
   const { data: submissions, isLoading } = useQuery({
     queryKey: ['admin-submissions'],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const data = await fetchAllRows<any>((from, to) => supabase
         .from('video_submissions')
         .select(`
           id,
@@ -142,9 +143,10 @@ export default function Submissions() {
           ),
           event:events!inner(id, name)
         `)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to));
 
-      if (error) throw error;
       // An interrupted admin upload leaves a retryable pending placeholder,
       // not a submitted video. The upload function reuses it on retry.
       return (data || []).filter(s => s.status !== 'pending' || s.brightcove_video_id || s.video_url) as unknown as SubmissionWithDetails[];
@@ -167,12 +169,13 @@ export default function Submissions() {
   const { data: attempts } = useQuery({
     queryKey: ['capture-attempts'],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const data = await fetchAllRows<any>((from, to) => supabase
         .from('capture_attempts')
         .select('id, event_id, team_id, attempt_number, started_at, outcome, team:teams(id, name, gym_name, division:divisions(name), level:levels(name)), event:events(id, name)')
         .is('voided_at', null)
-        .order('started_at', { ascending: false });
-      if (error) throw error;
+        .order('started_at', { ascending: false })
+        .order('id')
+        .range(from, to));
       return data as unknown as Array<{
         id: string; event_id: string; team_id: string; attempt_number: number;
         started_at: string; outcome: string;

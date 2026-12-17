@@ -26,15 +26,15 @@ export default function EventsSummary() {
     },
   });
 
-  const { data: scores } = useQuery({
+  const { data: scores } = useQuery<number>({
     queryKey: ['all-scores-summary'],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { count, error } = await supabase
         .from('scores')
-        .select('id, status')
+        .select('id', { count: 'exact', head: true })
         .eq('status', 'submitted');
       if (error) throw error;
-      return data;
+      return count ?? 0;
     },
   });
 
@@ -68,7 +68,7 @@ export default function EventsSummary() {
 
   const totalTeams = events?.reduce((sum, e) => sum + getTeamsCount(e.teams), 0) || 0;
   const totalSubmissions = events?.reduce((sum, e) => sum + getSubmissionsCount(e.submissions), 0) || 0;
-  const totalScores = scores?.length || 0;
+  const totalScores = scores ?? 0;
 
   // Upcoming events (start date in next 30 days)
   const today = new Date();
