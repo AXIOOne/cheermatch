@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Play, CheckCircle, Clock, Video, Loader2 } from 'lucide-react';
 import { pickDivisionTemplateId } from '@/lib/scoring';
 import { sortScoringQueueItems } from '@/lib/scoring-queue-order';
+import { fetchJudgePanelScoreStatuses } from '@/lib/judge-panel-score-status';
 
 const sb = supabase as any;
 const OPEN_STATUSES = new Set(['open_for_capture', 'open_for_scoring']);
@@ -220,11 +221,7 @@ export default function ScoringQueue() {
   // entered for a panel from the Scoring Control Panel, so the queue stays in sync.
   const { data: existingScores } = useQuery({
     queryKey: ['judge-existing-scores', user?.id],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any).rpc('judge_panel_score_status');
-      if (error) throw error;
-      return (data || []) as { submission_id: string; panel_id: string | null; status: string; judge_user_id: string }[];
-    },
+    queryFn: () => fetchJudgePanelScoreStatuses(supabase),
     enabled: !!user,
     refetchOnWindowFocus: true,
   });

@@ -31,6 +31,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { ArrowLeft, Save, Send, Loader2, Play, RotateCcw, Flag, ChevronLeft, ChevronRight } from 'lucide-react';
 import { calculateStructuredDeductions, sortByDisplayOrder, isFieldVisibleToJudge, pickDivisionTemplateId } from '@/lib/scoring';
 import { dropdownOptionPoints, resolveSelectedDropdownOption } from '@/lib/dropdown-options';
+import { fetchJudgePanelScoreStatuses } from '@/lib/judge-panel-score-status';
 import { ScoreTrackingTable } from '@/components/judge/ScoreTrackingTable';
 import { RubricReferenceSheet } from '@/components/judge/RubricReferenceSheet';
 import VideoPlayer from '@/components/video/VideoPlayer';
@@ -636,8 +637,8 @@ export default function ScorePerformance() {
     queryKey: ['panel-scored-by-other', submissionId, assignedPanelId, user?.id],
     enabled: !!submissionId && !!assignedPanelId && !!user,
     queryFn: async () => {
-      const { data } = await (supabase as any).rpc('judge_panel_score_status');
-      return ((data || []) as any[]).some((r) => r.submission_id === submissionId && r.panel_id === assignedPanelId
+      const data = await fetchJudgePanelScoreStatuses(supabase, submissionId);
+      return data.some((r) => r.submission_id === submissionId && r.panel_id === assignedPanelId
         && r.judge_user_id !== user?.id && (r.status === 'submitted' || r.status === 'locked'));
     },
   });

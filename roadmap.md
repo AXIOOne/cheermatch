@@ -1,5 +1,8 @@
 # Roadmap
 
+## Heather's Ralston Valley SD queue status
+- [x] Load every page of judge panel statuses so large events cannot show submitted SD scores as pending; use a submission-scoped lookup for scoring-screen locks. Verified Heather's live queue: Ralston Valley Small Varsity DI Game Day shows Scored/Submitted, not Pending. All 230 tests pass; no scores changed. Publish required for the live portal.
+
 ## UCA December Dropbox export stuck at 374 of 377
 - [x] Three videos failed with Dropbox download_failed although each file downloads in full from the video host; resending them succeeded (377 of 377). Export now resends such failures automatically, up to three attempts; the automatic resend is covered by a rule test only, not a live transfer.
 
