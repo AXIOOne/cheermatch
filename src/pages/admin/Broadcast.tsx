@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -52,11 +53,12 @@ export default function Broadcast() {
   const { data: recipientCount } = useQuery({
     queryKey: ['judge-recipients', eventId],
     queryFn: async () => {
-      let query = db.from('judge_assignments').select('judge_user_id');
-      if (eventId !== 'all') query = query.eq('event_id', eventId);
-      const { data, error } = await query;
-      if (error) throw error;
-      return new Set((data || []).map((r: any) => r.judge_user_id)).size;
+      const data = await fetchAllRows<any>((from, to) => {
+        let query = db.from('judge_assignments').select('judge_user_id', { count: 'exact' });
+        if (eventId !== 'all') query = query.eq('event_id', eventId);
+        return query.order('id').range(from, to);
+      });
+      return new Set(data.map((r: any) => r.judge_user_id)).size;
     },
   });
 

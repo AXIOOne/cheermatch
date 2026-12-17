@@ -32,3 +32,16 @@ describe('reading lists longer than one response', () => {
     expect(groups).toEqual([100, 100, 100, 77]);
   });
 });
+
+describe('exact counts', () => {
+  it('stops without an extra request once the counted rows have arrived', async () => {
+    const rows = Array.from({ length: 720 }, (_, i) => ({ id: i }));
+    const starts: number[] = [];
+    const result = await fetchAllRows(async (from, to) => {
+      starts.push(from);
+      return { data: rows.slice(from, to + 1), error: null, count: rows.length };
+    });
+    expect(result).toEqual(rows);
+    expect(starts).toEqual([0, 500]);
+  });
+});

@@ -117,3 +117,4 @@
 ## Judge queue and standings completeness (Dec 17)
 - [x] Audited all 2,833 judge queue entries in the six open events against saved scores: every submitted score shows as scored once the page is refreshed. Standings, division reports, event reports, the submissions list and user lists now read every row (UCA has 1,454 scores; one response holds 1,000).
 - [ ] Owner decision: NCA Jenks High School J1 was submitted by Jarett Waters, but J1 for that division is now assigned to Austin Schuetzle-Ellis, whose queue shows it as pending.
+- [x] Row-limit audit (Dec 17): all 165 list reads in the portal and its functions compared with live row counts. Standings and the scoring control panel for all six open events were loaded with real data and matched the database exactly (UCA: 1,459 submitted scores, 5,831 entries, 377 teams). Registrations, organizations, invite history and broadcast counts now read every row.

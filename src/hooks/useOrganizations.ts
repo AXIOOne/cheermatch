@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -23,11 +24,11 @@ export function useOrganizations(options?: { activeOnly?: boolean }) {
   return useQuery({
     queryKey: ['organizations', activeOnly],
     queryFn: async () => {
-      let query = sb.from('organizations').select('*').order('name');
-      if (activeOnly) query = query.eq('is_active', true);
-      const { data, error } = await query;
-      if (error) throw error;
-      return (data || []) as Organization[];
+      return fetchAllRows<Organization>((from, to) => {
+        let query = sb.from('organizations').select('*', { count: 'exact' }).order('name').order('id');
+        if (activeOnly) query = query.eq('is_active', true);
+        return query.range(from, to);
+      });
     },
   });
 }

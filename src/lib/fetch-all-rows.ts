@@ -2,18 +2,20 @@
 // default), silently. A list that can grow past that must be read page by page.
 // `page` must apply a stable order that ends in a unique column, so rows cannot
 // shift between pages. A short page is not the end: the service's cap may be
-// lower than the page size requested, so reading stops only on an empty page.
+// lower than the page size requested, so reading stops only on an empty page,
+// or, when the request asked for an exact count, once that many rows arrived.
 export const ROW_PAGE_SIZE = 500;
 
-type Page<T> = PromiseLike<{ data: T[] | null; error: unknown }>;
+type Page<T> = PromiseLike<{ data: T[] | null; error: unknown; count?: number | null }>;
 
 export async function fetchAllRows<T = any>(page: (from: number, to: number) => Page<T>): Promise<T[]> {
   const rows: T[] = [];
   for (;;) {
-    const { data, error } = await page(rows.length, rows.length + ROW_PAGE_SIZE - 1);
+    const { data, error, count } = await page(rows.length, rows.length + ROW_PAGE_SIZE - 1);
     if (error) throw error;
     if (!data?.length) return rows;
     rows.push(...data);
+    if (typeof count === 'number' && rows.length >= count) return rows;
   }
 }
 

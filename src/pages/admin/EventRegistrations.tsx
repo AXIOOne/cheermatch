@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -60,17 +61,17 @@ export default function EventRegistrations() {
   const { data: teams, isLoading: teamsLoading } = useQuery({
     queryKey: ['event-teams', eventId],
     queryFn: async () => {
-      const { data, error } = await supabase
+      return fetchAllRows<any>((from, to) => supabase
         .from('teams')
         .select(`
           *,
           division:divisions(id, name),
           level:levels(id, name)
-        `)
+        `, { count: 'exact' })
         .eq('event_id', eventId)
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      return data;
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to));
     },
   });
 
@@ -80,12 +81,12 @@ export default function EventRegistrations() {
     queryKey: ['event-teams-submissions', eventId],
     queryFn: async () => {
       if (!eventId) return [];
-      const { data, error } = await supabase
+      return fetchAllRows<any>((from, to) => supabase
         .from('video_submissions')
-        .select('id, team_id, status, created_at, archived_at, video_url, brightcove_video_id')
-        .eq('event_id', eventId);
-      if (error) throw error;
-      return data;
+        .select('id, team_id, status, created_at, archived_at, video_url, brightcove_video_id', { count: 'exact' })
+        .eq('event_id', eventId)
+        .order('id')
+        .range(from, to));
     },
     enabled: !!eventId,
     refetchInterval: 15000,
@@ -95,13 +96,14 @@ export default function EventRegistrations() {
     queryKey: ['event-registration-capture-attempts', eventId],
     queryFn: async () => {
       if (!eventId) return [];
-      const { data, error } = await supabase
+      // One event already has 700+ attempts, close to what one response holds.
+      return fetchAllRows<any>((from, to) => supabase
         .from('capture_attempts')
-        .select('team_id, voided_at')
+        .select('team_id, voided_at', { count: 'exact' })
         .eq('event_id', eventId)
-        .is('voided_at', null);
-      if (error) throw error;
-      return data;
+        .is('voided_at', null)
+        .order('id')
+        .range(from, to));
     },
     enabled: !!eventId,
     refetchInterval: 15000,

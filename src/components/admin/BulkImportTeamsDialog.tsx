@@ -85,9 +85,8 @@ export function BulkImportTeamsDialog({ open, onOpenChange, eventId }: Props) {
   const { data: existingOrgs } = useQuery({
     queryKey: ['orgs-for-import'],
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from('organizations').select('id, name');
-      if (error) throw error;
-      return (data ?? []) as { id: string; name: string }[];
+      return fetchAllRows<{ id: string; name: string }>((from, to) => (supabase as any)
+        .from('organizations').select('id, name', { count: 'exact' }).order('id').range(from, to));
     },
     enabled: open,
   });

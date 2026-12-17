@@ -1,3 +1,4 @@
+import { fetchAllRows } from '@/lib/fetch-all-rows';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -41,8 +42,9 @@ export function CoachAccountsPanel({ eventId }: Props) {
   const { data: sends } = useQuery({
     queryKey: ['coach-invite-sends', eventId],
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from('coach_invite_sends').select('coach_email, sent_at').eq('event_id', eventId).order('sent_at', { ascending: false });
-      if (error) throw error;
+      const data = await fetchAllRows<any>((from, to) => (supabase as any).from('coach_invite_sends')
+        .select('coach_email, sent_at', { count: 'exact' }).eq('event_id', eventId)
+        .order('sent_at', { ascending: false }).order('id').range(from, to));
       const m: Record<string, string> = {};
       for (const r of data ?? []) { const k = r.coach_email.toLowerCase(); if (!m[k]) m[k] = r.sent_at; }
       return m;
