@@ -46,6 +46,23 @@ export const isoToLocalInput = (v?: string | null, timeZone = 'UTC'): string => 
   return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
 };
 
+/** Full date and time shown in the event's own zone, including its abbreviation. */
+export const formatDateTimeInZone = (value: string, timeZone = 'UTC'): string => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    const dateText = new Intl.DateTimeFormat('en-US', {
+      timeZone, month: 'long', day: 'numeric', year: 'numeric',
+    }).format(date);
+    const timeText = new Intl.DateTimeFormat('en-US', {
+      timeZone, hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZoneName: 'short',
+    }).format(date).replace(/[\u00a0\u202f]/g, ' ');
+    return `${dateText} at ${timeText}`;
+  } catch {
+    return `${date.toISOString()} UTC`;
+  }
+};
+
 /** Short label for a time zone, e.g. "EST" / "MDT", at the given instant. */
 export const timeZoneAbbr = (timeZone: string, at: Date = new Date()): string => {
   try {

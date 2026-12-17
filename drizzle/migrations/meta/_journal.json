@@ -169,6 +169,13 @@
       "when": 1797398397346,
       "tag": "0023_recover_all_star_dropdown_selections",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797532458540,
+      "tag": "0024_add_event_timezone_to_accuscore_context",
+      "breakpoints": true
     }
   ]
 }

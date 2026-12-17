@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isoToLocalInput, localInputToIso } from '@/lib/datetime-local';
+import { formatDateTimeInZone, isoToLocalInput, localInputToIso } from '@/lib/datetime-local';
 
 describe('event window times use the event time zone', () => {
   it('midnight Nov 4 Eastern is stored as 05:00 UTC', () => {
@@ -22,5 +22,12 @@ describe('event window times use the event time zone', () => {
   it('blank fields stay blank', () => {
     expect(localInputToIso('', 'America/New_York')).toBeNull();
     expect(isoToLocalInput(null, 'America/New_York')).toBe('');
+  });
+
+  it('coach cutoff text uses and labels the event time zone', () => {
+    expect(formatDateTimeInZone('2026-12-16T22:00:00.000Z', 'America/Chicago'))
+      .toBe('December 16, 2026 at 4:00:00 PM CST');
+    expect(formatDateTimeInZone('2026-07-01T16:00:00.000Z', 'America/New_York'))
+      .toBe('July 1, 2026 at 12:00:00 PM EDT');
   });
 });

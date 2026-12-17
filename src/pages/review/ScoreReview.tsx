@@ -13,6 +13,7 @@ import logoBlack from '@/assets/portal-logo.png.asset.json';
 import { format } from 'date-fns';
 import { AccuScoreFormFields, filledSkillRows, type AccuScoreField } from '@/components/accuscore/AccuScoreFormFields';
 import VideoPlayer from '@/components/video/VideoPlayer';
+import { formatDateTimeInZone } from '@/lib/datetime-local';
 
 export type { AccuScoreField };
 
@@ -21,6 +22,7 @@ interface Ctx {
   coach_email: string;
   coach_name: string | null;
   event_name: string;
+  event_time_zone: string | null;
   team_name: string | null;
   gym_name: string | null;
   division_name: string | null;
@@ -141,6 +143,9 @@ export default function ScoreReview() {
     );
   }
 
+  const cutoffText = ctx.cutoff_at
+    ? formatDateTimeInZone(ctx.cutoff_at, ctx.event_time_zone || 'UTC')
+    : '';
 
   return (
     <div className="min-h-screen bg-background">
@@ -194,13 +199,13 @@ export default function ScoreReview() {
           <Card><CardContent className="pt-8 pb-8 text-center">
             <Lock className="w-10 h-10 mx-auto mb-3 text-muted-foreground" />
             <p className="font-semibold">The AccuScore window has closed</p>
-            <p className="text-sm text-muted-foreground">Scores are final{ctx.cutoff_at ? ` as of ${format(new Date(ctx.cutoff_at), 'PPp')}` : ''}.</p>
+            <p className="text-sm text-muted-foreground">Scores are final{cutoffText ? ` as of ${cutoffText}` : ''}.</p>
           </CardContent></Card>
         ) : (
           <Card>
             <CardHeader>
               <CardTitle>Submit a request</CardTitle>
-              {ctx.cutoff_at && <p className="text-sm text-muted-foreground">Requests close {format(new Date(ctx.cutoff_at), 'PPp')}. After that, scores are final.</p>}
+              {cutoffText && <p className="text-sm text-muted-foreground">Requests close {cutoffText}. After that, scores are final.</p>}
             </CardHeader>
             <CardContent className="space-y-4">
               {justSubmitted.length > 0 && (
